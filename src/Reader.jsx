@@ -148,11 +148,11 @@ export default function Reader({ book, onClose }) {
       if (width === element.clientWidth && height === element.clientHeight) return
       width = element.clientWidth
       height = element.clientHeight
-      const { total, stride, pageAt, startOf } = measure(element, starts, book.text.length)
+      const { total, display, pageAt, startOf } = measure(element, starts, book.text.length)
       let page = pageAt(position)
 
       function show(save) {
-        element.style.transform = 'translateX(' + (-page * stride) + 'px)'
+        display(page)
         const percent = page === total - 1 ? 100 : Math.floor(position * 100 / book.text.length)
         setStatus({ page, total, percent })
         if (save) saveProgress(book.id, position, percent).catch(() => setError(true))
@@ -257,6 +257,7 @@ export default function Reader({ book, onClose }) {
     {error && <small role="alert">Não foi possível salvar o progresso.</small>}
   </main>
 }
+
 
 
 

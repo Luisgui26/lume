@@ -28,6 +28,7 @@
   font: var(--weight) var(--size)/var(--leading) var(--font);
   /* Só muda a altura medida quando cabe uma linha inteira a mais ou a menos. */
   height: round(down, 100%, 1lh);
+  max-height: 100%;
 }
 /* As barras cobrem linhas inteiras sem alterar a caixa de paginação. */
 .reader:has(.reader-bar) .page-window {
@@ -42,6 +43,7 @@
   -webkit-hyphens: var(--hyphens);
   hyphens: var(--hyphens);
   overflow-wrap: anywhere;
+  column-width: 100vw;
   column-count: 1;
   column-fill: auto;
   column-gap: 32px;
@@ -155,5 +157,6 @@
 .reader-bar .page-info { color: var(--panel-muted); }
 .reader:has(.settings) .page-window { clip-path: none; }
 .reader:has(.settings) .reader-bar { opacity: 0; transition: none; }
+
 
 
