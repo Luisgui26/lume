@@ -1,0 +1,11 @@
+﻿* { box-sizing: border-box; }
+body { margin: 0; }
+button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  border: 0;
+}
+button:disabled { opacity: .45; cursor: default; }

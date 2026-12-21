@@ -1,0 +1,159 @@
+﻿:root:has(.reader) { overflow: hidden; }
+.reader {
+  --auto-size: var(--mobile-size);
+  --top: max(var(--vertical), env(safe-area-inset-top));
+  --bottom: max(calc(var(--vertical) / 2), env(safe-area-inset-bottom));
+  --edge: max(var(--margin), env(safe-area-inset-left), env(safe-area-inset-right));
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow: clip;
+  color: var(--ink);
+  background: var(--paper);
+  font: 400 14px/1.4 Inter, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.reader article {
+  height: 100%;
+  padding: var(--top) var(--edge) calc(var(--bottom) + 34px);
+  touch-action: pan-y pinch-zoom;
+}
+.page-window {
+  margin: auto;
+  max-width: var(--measure);
+  max-width: round(down, var(--measure), 1px);
+  font-optical-sizing: auto;
+  height: 100%;
+  overflow: clip;
+  font: var(--weight) var(--size)/var(--leading) var(--font);
+  /* Só muda a altura medida quando cabe uma linha inteira a mais ou a menos. */
+  height: round(down, 100%, 1lh);
+}
+/* As barras cobrem linhas inteiras sem alterar a caixa de paginação. */
+.reader:has(.reader-bar) .page-window {
+  clip-path: inset(2lh 0);
+}
+.reader:has(.reader-bar) .resting { visibility: hidden; }
+.flow {
+  height: 100%;
+  letter-spacing: var(--letters);
+  word-spacing: var(--words);
+  text-align: var(--align);
+  -webkit-hyphens: var(--hyphens);
+  hyphens: var(--hyphens);
+  overflow-wrap: anywhere;
+  column-count: 1;
+  column-fill: auto;
+  column-gap: 32px;
+  widows: 1;
+  orphans: 1;
+}
+.page-info, .page-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.page-info {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--reader-muted);
+}
+.resting, .reader-bar {
+  position: absolute;
+  inset-inline: 0;
+  padding-inline: max(var(--edge), (100% - 760px) / 2);
+}
+.resting {
+  bottom: calc(var(--bottom) + 3px);
+  pointer-events: none;
+}
+.reader-bar {
+  background: var(--surface-color);
+  color: var(--control);
+  transition: opacity .17s;
+}
+@starting-style { .reader-bar { opacity: 0; } }
+.reader header {
+  top: 0;
+  padding-top: max(6px, env(safe-area-inset-top));
+  padding-bottom: 6px;
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+.reader header span {
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.reader footer {
+  bottom: 0;
+  padding-block: 14px var(--bottom);
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+.reader button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: inherit;
+}
+.reader header button:first-child, .page-controls button:first-child { margin-left: -12px; justify-self: start; }
+.page-controls button:last-child { margin-right: -12px; }
+.page-controls { gap: 12px; margin-top: 5px; }
+.page-controls input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  touch-action: pan-y pinch-zoom;
+  cursor: pointer;
+  accent-color: var(--control);
+}
+.reader input:disabled { cursor: default; }
+.reader :focus-visible { outline: 2px solid var(--reader-muted); outline-offset: 1px; }
+.reader article:focus-visible { outline-offset: -4px; }
+.reader button:active:enabled { background: #29292512; }
+.reader > [role=alert] {
+  position: absolute;
+  top: var(--top);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--paper);
+  color: var(--control);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-bar { transition: none; }
+}
+
+@media (min-width: 760px) {
+  .reader { --auto-size: var(--desktop-size); }
+}
+.reader::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url("./grain.svg") repeat;
+  opacity: var(--grain);
+}
+.reader article { position: relative; }
+.flow p {
+  margin: 0;
+  text-indent: var(--indent);
+  hyphenate-limit-chars: 6 3 3;
+}
+.flow p + p { margin-top: var(--spacing); }
+.reader dialog :focus-visible { outline-color: var(--control); }
+.reader ::selection { background: var(--control); color: var(--surface-color); }
+.reader .appearance {
+  font: 500 19px Literata, Georgia, serif;
+  justify-self: end;
+  margin-right: -10px;
+}
+.reader-bar .page-info { color: var(--panel-muted); }
+.reader:has(.settings) .page-window { clip-path: none; }
+.reader:has(.settings) .reader-bar { opacity: 0; transition: none; }
+
+
