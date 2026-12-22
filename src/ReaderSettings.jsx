@@ -1,5 +1,5 @@
 ﻿import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { defaults, fonts, limits, sizes } from './readingSettings'
+import { defaults, fonts, limits, printed, sizes } from './readingSettings'
 import { strongest, themes } from './readingThemes'
 import './readerSettings.css'
 
@@ -58,6 +58,8 @@ function Appearance({ settings, set, colors, slider }) {
     {slider('light', 'Luminosidade aparente', '', true)}
     {slider('intensity', 'Intensidade da tinta', '', true)}
     {slider('texture', 'Textura do papel', '%')}
+    <Choices label="Estilo do papel" value={settings.grain}
+      options={[['classic', 'Clássica'], ['organic', 'Orgânica']]} change={grain => set({ grain })} />
   </>
 }
 
@@ -69,7 +71,7 @@ function TextControls({ settings, set, slider }) {
     query.addEventListener('change', change)
     return () => query.removeEventListener('change', change)
   }, [])
-  const size = settings.size || (desktop ? sizes.desktop : sizes.mobile)
+  const size = settings.size || (desktop ? sizes[settings.sizing].desktop : sizes[settings.sizing].mobile)
   return <>
     <Choices label="Fonte" value={settings.font} preview options={Object.keys(fonts).map(f => [f, f])}
       change={font => set({ font })} />
@@ -101,6 +103,7 @@ function Layout({ settings, set, slider }) {
     {slider('leading', 'Entrelinha')}
     {choose('horizontal', 'Margens horizontais', [16, 24, 32], margins)}
     {choose('vertical', 'Margens verticais', [12, 20, 32], margins)}
+    {choose('footer', 'Rodapé', ['digital', 'editorial', 'immersive'], ['Digital', 'Editorial', 'Imersivo'])}
     {choose('align', 'Alinhamento', ['left', 'justify'], ['À esquerda', 'Justificado'])}
     <label className="check">Hifenização automática
       <input type="checkbox" checked={settings.hyphens} onChange={e => set({ hyphens: e.target.checked })} />
@@ -124,6 +127,10 @@ function Profiles({ preferences, update, confirm }) {
   }
   return <details>
     <summary>Perfis de leitura</summary>
+    <button className="print-profile" onClick={() => {
+      update({ profiles, settings: printed })
+      setMessage('Livro impresso aplicado.')
+    }}>Livro impresso</button>
     <form onSubmit={event => {
       event.preventDefault()
       save([...profiles, { name: name.trim(), settings }], 'Perfil salvo.')
@@ -206,4 +213,3 @@ export default function ReaderSettings({ preferences, update, colors, saveError,
     </Modal>}
   </Modal>
 }
-

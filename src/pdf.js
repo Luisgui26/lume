@@ -3,6 +3,12 @@ import worker from 'pdfjs-dist/build/pdf.worker.mjs?url'
 
 GlobalWorkerOptions.workerSrc = worker
 
+// O build inclui mapas de caracteres, fontes padrão e decodificadores do PDF.js.
+const resources = import.meta.env.PROD ? {
+  cMapUrl: '/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: '/pdfjs/standard_fonts/',
+  wasmUrl: '/pdfjs/wasm/', iccUrl: '/pdfjs/iccs/',
+} : {}
+
 function pageText(items) {
   const lines = []
   let line
@@ -61,7 +67,7 @@ async function preview(pdf, info) {
 }
 
 export async function existingPreview(file) {
-  const task = getDocument({ data: await file.arrayBuffer() })
+  const task = getDocument({ ...resources, data: await file.arrayBuffer() })
   try {
     const pdf = await task.promise
     const metadata = await pdf.getMetadata().catch(() => null)
@@ -76,7 +82,7 @@ export async function extractBook(file, report) {
   if (!new TextDecoder().decode(data.subarray(0, 1024)).includes('%PDF-')) {
     throw new Error('Selecione um PDF válido.')
   }
-  const task = getDocument({ data })
+  const task = getDocument({ ...resources, data })
   try {
     const pdf = await task.promise
     const metadata = await pdf.getMetadata().catch(() => null)
@@ -102,4 +108,3 @@ export async function extractBook(file, report) {
     await task.destroy()
   }
 }
-

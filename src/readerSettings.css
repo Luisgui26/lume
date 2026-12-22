@@ -129,3 +129,4 @@
   .settings[open] { max-height: 82dvh; }
 }
 
+.reader .print-profile { margin-bottom: 12px; background: var(--wash); padding: 0 14px; }

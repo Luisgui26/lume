@@ -132,3 +132,12 @@ export async function getPreferences() {
 export async function savePreferences(preferences) {
   localStorage.setItem(settingsKey, JSON.stringify(preferences))
 }
+
+// Importar uma posição não é uma nova leitura. Mantém a data original.
+export async function importProgress(id, progress) {
+  const current = await getProgress(id)
+  if (current && current.updatedAt >= progress.updatedAt) return false
+  const { position, percent, updatedAt } = progress
+  localStorage.setItem('lume:' + id, JSON.stringify({ position, percent, updatedAt }))
+  return true
+}

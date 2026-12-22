@@ -1,5 +1,7 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { deleteBook, getBook, getBooks, getPreferences, getProgress, renameBook, saveBook, savePreview } from './storage'
+import { updateAvailable, applyUpdate } from './offline'
+import Transfer from './Transfer'
 import './library.css'
 
 function Cover({ book }) {
@@ -88,6 +90,21 @@ export default function Library({ onOpen }) {
   const [busy, setBusy] = useState('Carregando biblioteca…')
   const [error, setError] = useState('')
   const [choice, setChoice] = useState(null)
+  const [available, setAvailable] = useState(updateAvailable)
+  useEffect(() => {
+    const notify = () => setAvailable(updateAvailable())
+    window.addEventListener('lume-update', notify)
+    notify()
+    return () => window.removeEventListener('lume-update', notify)
+  }, [])
+
+  function upgrade() {
+    run('Atualizando o Lume…', async () => {
+      await applyUpdate()
+      window.location.reload()
+    })
+  }
+
   const recent = books.find(book => book.progress)
   const missing = books.find(book => book.cover === undefined)?.id
 
@@ -187,6 +204,10 @@ export default function Library({ onOpen }) {
         <span>Adicionar livro</span>
       </button>
     </header>
+    {available && <div className="update">
+      Uma nova versão do Lume está disponível.
+      <button disabled={!!busy} onClick={upgrade}>Atualizar</button>
+    </div>}
     {busy && <p role="status">{busy}</p>}
     {error && <p role="alert">{error}</p>}
     {recent && <section className="recent" aria-label="Continuar lendo">
@@ -219,6 +240,7 @@ export default function Library({ onOpen }) {
       <p>Escolha um PDF do seu dispositivo para começar a ler.</p>
       <button className="primary" onClick={add}>Importar primeiro PDF</button>
     </section>}
+    <Transfer run={run} busy={!!busy} refresh={async () => setBooks(await getBooks())} />
     {choice && <BookDialog choice={choice} close={() => setChoice(null)} confirm={confirm} />}
   </main>
 }

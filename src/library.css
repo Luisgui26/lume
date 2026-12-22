@@ -23,7 +23,7 @@
   --danger: #963f32;
   --editorial: Literata, Georgia, serif;
 }
-:root:has(.library) { background: var(--library-bg); }
+
 .library {
   --edge: clamp(20px, 5.6vw, 48px);
   max-width: 1180px;
@@ -221,4 +221,24 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .library *, .library button { transition: none; }
+}
+.transfer {
+  margin-top: 32px;
+  border-top: 1px solid var(--divider);
+  font-size: 14px;
+  color: var(--muted);
+}
+.transfer summary { cursor: pointer; padding: 15px 0; }
+.transfer button { margin-right: 16px; text-align: left; }
+.transfer dialog p, .transfer > p { margin-block: 12px; }
+.update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 15px;
+  margin-top: 14px;
+  background: var(--soft);
+  border-radius: 8px;
+  font-size: 14px;
 }

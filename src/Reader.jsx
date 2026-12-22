@@ -69,6 +69,17 @@ export default function Reader({ book, onClose }) {
   const [saveError, setSaveError] = useState(false)
   const { appearance, text, layout: composition } = preferences.settings
   const colors = useMemo(() => palette(appearance), [appearance])
+  useLayoutEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]')
+    const original = meta.content
+    meta.content = colors.paper
+    document.documentElement.style.setProperty('--app-background', colors.paper)
+    return () => {
+      document.documentElement.style.removeProperty('--app-background')
+      meta.content = original
+    }
+  }, [colors.paper])
+
   const [styles, setStyles] = useState(null)
   const opened = useRef(false)
   const positionRef = useRef(book.progress?.position ?? 0)
@@ -229,16 +240,19 @@ export default function Reader({ book, onClose }) {
     navigate.current?.(direction, true)
   }
 
-  return <main className="reader" style={{ ...colors.style, ...styles }} onPointerDownCapture={() => { gesture.current = null }}>
+  return <main className="reader" data-grain={appearance.grain} style={{ ...colors.style, ...styles }} onPointerDownCapture={() => { gesture.current = null }}>
     <article tabIndex={0} style={{ visibility: styles ? undefined : "hidden" }} aria-label={book.title} aria-keyshortcuts="Enter"
       aria-description="Pressione Enter para mostrar ou ocultar os controles de leitura."
       onPointerDown={begin} onPointerUp={end} onPointerCancel={() => { gesture.current = null }}>
       <div className="page-window"><div className="flow" lang={language} ref={flow}>{paragraphs}</div></div>
     </article>
-    {status && <div className="page-info resting" aria-live="polite">
-      <span>Página {status.page + 1} de {status.total}</span>
-      <span>{status.percent}%</span>
-    </div>}
+    {status && composition.footer !== 'immersive' &&
+      <div className={'page-info resting ' + composition.footer} aria-live="polite">
+        {composition.footer === 'editorial' ? status.page + 1 : <>
+          <span>Página {status.page + 1} de {status.total}</span>
+          <span>{status.percent}%</span>
+        </>}
+      </div>}
     {visible && status && <>
       <header className="reader-bar">
         <button aria-label="Voltar à biblioteca" onClick={onClose}><Arrow /></button>
@@ -257,7 +271,3 @@ export default function Reader({ book, onClose }) {
     {error && <small role="alert">Não foi possível salvar o progresso.</small>}
   </main>
 }
-
-
-
-

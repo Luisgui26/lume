@@ -1,7 +1,7 @@
 ﻿:root:has(.reader) { overflow: hidden; }
 .reader {
   --auto-size: var(--mobile-size);
-  --top: max(var(--vertical), env(safe-area-inset-top));
+  --top: max(var(--vertical), calc(env(safe-area-inset-top) + 6px));
   --bottom: max(calc(var(--vertical) / 2), env(safe-area-inset-bottom));
   --edge: max(var(--margin), env(safe-area-inset-left), env(safe-area-inset-right));
   position: relative;
@@ -47,8 +47,8 @@
   column-count: 1;
   column-fill: auto;
   column-gap: 32px;
-  widows: 1;
-  orphans: 1;
+  widows: 2;
+  orphans: 2;
 }
 .page-info, .page-controls {
   display: flex;
@@ -144,7 +144,14 @@
 .flow p {
   margin: 0;
   text-indent: var(--indent);
-  hyphenate-limit-chars: 6 3 3;
+  text-align-last: left;
+  font-kerning: normal;
+  font-variant-ligatures: common-ligatures;
+  hyphenate-limit-chars: 7 3 3;
+  -webkit-hyphenate-limit-before: 3;
+  -webkit-hyphenate-limit-after: 3;
+  -webkit-hyphenate-limit-lines: 2;
+  hyphenate-limit-lines: 2;
 }
 .flow p + p { margin-top: var(--spacing); }
 .reader dialog :focus-visible { outline-color: var(--control); }
@@ -158,5 +165,11 @@
 .reader:has(.settings) .page-window { clip-path: none; }
 .reader:has(.settings) .reader-bar { opacity: 0; transition: none; }
 
-
-
+.reader[data-grain="organic"]::before { background-image: url("./organic.svg"); }
+.resting.editorial {
+  justify-content: center;
+  font: 400 13px/18px Literata, Georgia, serif;
+}
+@media (max-height: 440px) {
+  .flow { widows: 1; orphans: 1; }
+}
