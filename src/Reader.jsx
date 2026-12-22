@@ -1,5 +1,6 @@
 ﻿import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { measure } from './pagination'
+import { Editorial, Viewer } from './ReadingBlocks'
+import { measure, readingFlow } from './pagination'
 import { savePreferences, saveProgress } from './storage'
 import { geometry } from './readingSettings'
 import { palette } from './readingThemes'
@@ -82,18 +83,13 @@ export default function Reader({ book, onClose }) {
 
   const [styles, setStyles] = useState(null)
   const opened = useRef(false)
-  const positionRef = useRef(book.progress?.position ?? 0)
+  const [view,setView] = useState(null)
+  const reading = useMemo(() => readingFlow(book),[book])
+  const initial = useMemo(() => reading.locate(book.progress?.position,book.progress?.image),[reading,book])
+  const positionRef = useRef(initial)
   const pending = useRef(null)
   const language = typeof book.language === 'string' && book.language.trim() || 'pt-BR'
-  const { paragraphs, starts } = useMemo(() => {
-    const starts = []
-    const paragraphs = []
-    for (const match of book.text.matchAll(/[^\n]+/g)) {
-      starts.push(match.index)
-      paragraphs.push(<p key={match.index}>{match[0]}</p>)
-    }
-    return { paragraphs: <>{paragraphs}</>, starts }
-  }, [book.text])
+  const paragraphs = useMemo(() => <Editorial book={book} blocks={reading.blocks} />, [book,reading])
 
   function flush() {
     if (!pending.current) return
@@ -151,7 +147,7 @@ export default function Reader({ book, onClose }) {
   useLayoutEffect(() => {
     if (!styles) return
     const element = flow.current
-    let position = Math.min(positionRef.current, book.text.length - 1)
+    let position = positionRef.current
     let width, height
 
     function layout() {
@@ -159,14 +155,17 @@ export default function Reader({ book, onClose }) {
       if (width === element.clientWidth && height === element.clientHeight) return
       width = element.clientWidth
       height = element.clientHeight
-      const { total, display, pageAt, startOf } = measure(element, starts, book.text.length)
+      element.style.setProperty('--page-height',height+'px')
+      const { total, display, pageAt, startOf } = measure(element, reading)
       let page = pageAt(position)
 
       function show(save) {
         display(page)
-        const percent = page === total - 1 ? 100 : Math.floor(position * 100 / book.text.length)
-        setStatus({ page, total, percent })
-        if (save) saveProgress(book.id, position, percent).catch(() => setError(true))
+        const source = reading.source(position)
+        const percent = page === total - 1 ? 100 : Math.floor(source.position * 100 / book.text.length)
+        setStatus({ page, total, percent, source })
+        const anchor = !opened.current && book.progress ? book.progress : source
+        if (save) saveProgress(book.id, anchor.position, percent, anchor.image).catch(() => setError(true))
       }
 
       // Apenas a navegação explícita substitui a referência textual.
@@ -208,7 +207,7 @@ export default function Reader({ book, onClose }) {
       observer.disconnect()
       window.removeEventListener('keydown', keydown)
     }
-  }, [book, styles, starts])
+  }, [book, styles, reading])
 
   function begin(event) {
     if (!event.isPrimary || event.button !== 0 || selected() || window.visualViewport?.scale > 1) return
@@ -226,6 +225,11 @@ export default function Reader({ book, onClose }) {
     const x = start.x - rect.left
     let direction
     if (Math.hypot(dx, dy) <= 9 && duration < 420) {
+      const image = event.target.closest('img[data-index]')
+      if (image) {
+        setView({ blob: reading.blocks[image.dataset.index].blob })
+        return
+      }
       if (x >= rect.width * .25 && x <= rect.width * .75) {
         setVisible(value => !value)
         return
@@ -257,6 +261,8 @@ export default function Reader({ book, onClose }) {
       <header className="reader-bar">
         <button aria-label="Voltar à biblioteca" onClick={onClose}><Arrow /></button>
         <span title={book.title}>{book.title}</span>
+        <button className="original" aria-label="Ver página original" title="Ver página original"
+          aria-haspopup="dialog" onClick={() => setView(status.source)}>PDF</button>
         <button className="appearance" aria-label="Aparência da leitura" aria-haspopup="dialog"
           onClick={event => {
             event.currentTarget.focus()
@@ -265,6 +271,7 @@ export default function Reader({ book, onClose }) {
       </header>
       <Navigation key={status.total} status={status} go={page => navigate.current(page)} />
     </>}
+    {view && <Viewer book={book} view={view} close={() => setView(null)} />}
     {panel && <ReaderSettings preferences={preferences} update={update} colors={colors}
       saveError={saveError} close={() => { flush(); setPanel(false) }} />}
     {saveError && !panel && <small role="alert">Não foi possível salvar as preferências.</small>}

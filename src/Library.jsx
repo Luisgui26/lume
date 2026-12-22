@@ -1,5 +1,5 @@
 ﻿import { useEffect, useRef, useState } from 'react'
-import { deleteBook, getBook, getBooks, getPreferences, getProgress, renameBook, saveBook, savePreview } from './storage'
+import { changeExtraction, deleteBook, getBook, getBooks, getPreferences, getProgress, renameBook, saveBook, savePreview } from './storage'
 import { updateAvailable, applyUpdate } from './offline'
 import Transfer from './Transfer'
 import './library.css'
@@ -33,7 +33,7 @@ function Options({ book, open, manage, busy }) {
     const rect = event.currentTarget.getBoundingClientRect()
     const style = menu.current.style
     style.left = Math.max(10, rect.right - 196) + 'px'
-    style.top = Math.max(8, rect.bottom + 160 > window.innerHeight ? rect.top - 150 : rect.bottom) + 'px'
+    style.top = Math.max(8, rect.bottom + 254 > window.innerHeight ? rect.top - 248 : rect.bottom) + 'px'
   }
   function choose(action) {
     menu.current.hidePopover()
@@ -50,6 +50,8 @@ function Options({ book, open, manage, busy }) {
     <div className="actions" ref={menu} popover="auto" id={'options-' + book.id}>
       <button onClick={() => choose('open')}>Abrir livro</button>
       <button onClick={() => choose('rename')}>Renomear livro</button>
+      <button onClick={() => choose('enhance')}>Aprimorar extração</button>
+      {book.extractionVersion >= 2 && <button onClick={() => choose('restore')}>Restaurar texto simples</button>}
       <button className="danger" onClick={() => choose('delete')}>Excluir livro</button>
     </div>
   </>
@@ -178,6 +180,22 @@ export default function Library({ onOpen }) {
     })
   }
 
+  function manage(choice) {
+    const { action, book } = choice
+    if (!['enhance','restore'].includes(action)) return setChoice(choice)
+    run('Atualizando extração…', async () => {
+      const current = await getBook(book.id)
+      if (!current) throw new Error('Livro indisponível.')
+      let extraction
+      if (action === 'enhance') {
+        const { extractBook } = await import('./pdf')
+        extraction = await extractBook(current.file,setBusy,current)
+      }
+      await changeExtraction(current,extraction)
+      setBooks(await getBooks())
+    })
+  }
+
   function confirm(title) {
     const { book, action } = choice
     setChoice(null)
@@ -229,7 +247,7 @@ export default function Library({ onOpen }) {
         </button>
         <div className="details">
           <Progress book={book} />
-          <Options book={book} busy={!!busy} open={open} manage={setChoice} />
+          <Options book={book} busy={!!busy} open={open} manage={manage} />
         </div>
       </li>)}</ul>
     </section> : !busy && <section className="empty">

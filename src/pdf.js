@@ -1,4 +1,6 @@
-﻿import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
+﻿import { readLines, structure } from './editorial'
+import { illustrations, raster } from './graphics'
+import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
 import worker from 'pdfjs-dist/build/pdf.worker.mjs?url'
 
 GlobalWorkerOptions.workerSrc = worker
@@ -8,42 +10,6 @@ const resources = import.meta.env.PROD ? {
   cMapUrl: '/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: '/pdfjs/standard_fonts/',
   wasmUrl: '/pdfjs/wasm/', iccUrl: '/pdfjs/iccs/',
 } : {}
-
-function pageText(items) {
-  const lines = []
-  let line
-  for (const item of items) {
-    if (!item.str?.trim()) {
-      if (line && item.str) line.text += item.str
-      if (item.hasEOL) line = null
-      continue
-    }
-    const [, , , , x, y] = item.transform
-    const size = item.height || 12
-    if (!line || Math.abs(y - line.y) > size * 0.45) {
-      line = { x, y, size, text: '' }
-      lines.push(line)
-    }
-    if (x - line.end > size * 0.12) line.text += ' '
-    line.text += item.str
-    line.end = x + item.width
-    if (item.hasEOL) line = null
-  }
-
-  let text = ''
-  const right = lines.reduce((max, l) => Math.max(max, l.end), 0)
-  lines.forEach(({ x, y, size, text: value }, i) => {
-    const prev = lines[i - 1]
-    if (prev) {
-      const paragraph = Math.abs(prev.y - y) > 1.75 * size ||
-        x - prev.x > size || right - prev.end > 5 * size ||
-        Math.abs(prev.size - size) > 2
-      text += paragraph ? '\n' : text.endsWith('-') ? '' : ' '
-    }
-    text += value.trim()
-  })
-  return text
-}
 
 async function preview(pdf, info) {
   const name = info?.Author?.trim()
@@ -77,7 +43,51 @@ export async function existingPreview(file) {
   }
 }
 
-export async function extractBook(file, report) {
+async function bookmarks(pdf) {
+  const result = new Map()
+  async function visit(entries, level) {
+    for (const entry of entries ?? []) {
+      try {
+        const dest = typeof entry.dest === 'string' ? await pdf.getDestination(entry.dest) : entry.dest
+        if (dest) {
+          const page = (Number.isInteger(dest[0]) ? dest[0] : await pdf.getPageIndex(dest[0])) + 1
+          if (!result.has(page)) result.set(page,new Map())
+          result.get(page).set(entry.title.trim().toLowerCase(),level)
+        }
+      } catch { /* Marcador sem destino utilizável. */ }
+      await visit(entry.items,level+1)
+    }
+  }
+  await visit(await pdf.getOutline().catch(() => []),1)
+  return result
+}
+
+export async function original(book, number, position) {
+  const task = getDocument({ ...resources, data: await book.file.arrayBuffer() })
+  try {
+    const pdf = await task.promise
+    // Livros antigos não possuem mapa de páginas. Só localize o trecho sob demanda.
+    if (!number) {
+      let offset = 0
+      for (number = 1; number < pdf.numPages; number++) {
+        const source = await pdf.getPage(number)
+        const { text } = readLines((await source.getTextContent()).items)
+        source.cleanup()
+        if (text) offset += text.length+1
+        if (offset > position) break
+      }
+    }
+    const page = await pdf.getPage(number)
+    const viewport = page.getViewport({scale:1})
+    const blob = await raster(page,viewport,{left:0,top:0,width:viewport.width,height:viewport.height},2400)
+    if (!blob) throw new Error('Página indisponível.')
+    return { blob, number, count:pdf.numPages }
+  } finally {
+    await task.destroy()
+  }
+}
+
+export async function extractBook(file, report, previous) {
   const data = new Uint8Array(await file.arrayBuffer())
   if (!new TextDecoder().decode(data.subarray(0, 1024)).includes('%PDF-')) {
     throw new Error('Selecione um PDF válido.')
@@ -87,21 +97,44 @@ export async function extractBook(file, report) {
     const pdf = await task.promise
     const metadata = await pdf.getMetadata().catch(() => null)
     const title = metadata?.info.Title?.trim()
-    const details = await preview(pdf, metadata?.info)
+    const details = previous ? null : await preview(pdf, metadata?.info)
+    const outline = await bookmarks(pdf)
     const pages = []
+    let text = ''
     for (let n = 1; n <= pdf.numPages; n++) {
       report('Extraindo página ' + n + ' de ' + pdf.numPages)
       const page = await pdf.getPage(n)
-      const { items } = await page.getTextContent()
-      pages.push(pageText(items))
+      const viewport = page.getViewport({scale:1})
+      const [content,tree,ops] = await Promise.all([
+        page.getTextContent({includeMarkedContent:true}),
+        page.getStructTree().catch(() => null),
+        page.getOperatorList().catch(() => null),
+      ])
+      const result = readLines(content.items,viewport,tree,page.commonObjs,text ? text.length+1 : 0)
+      if (result.text) text += (text ? '\n' : '') + result.text
+      const images = ops ? await illustrations(page,viewport,ops,result.lines).catch(() => []) : []
+      pages.push({page:n,width:viewport.width,height:viewport.height,lines:result.lines,
+        end:text.length,images,outline:outline.get(n)})
       page.cleanup()
     }
-    const text = pages.filter(Boolean).join('\n')
     if (!text) throw new Error('PDF sem texto extraível. A leitura adaptável ainda não aceita documentos digitalizados como imagem.')
+    if (previous && previous.text !== text) throw new Error('O texto mudou. A extração anterior foi mantida para preservar sua posição.')
+    const blocks = structure(pages)
+    let cursor = 0
+    for (const block of blocks) {
+      if (block.start < cursor || block.end > text.length || block.end < block.start ||
+          text.slice(cursor,block.start).trim()) throw new Error('Intervalos de leitura inválidos.')
+      cursor = block.end
+    }
+    if (text.slice(cursor).trim() || !blocks.some(b => b.end>b.start && !['header','footer'].includes(b.type))) {
+      throw new Error('Não foi possível validar a leitura.')
+    }
+    const extraction = { blocks, extractionVersion:2 }
+    if (previous) return extraction
     return {
       id: crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-'),
       title: title && !/^untitled$/i.test(title) ? title : file.name.replace(/\.pdf$/i, ''),
-      ...details, file, text, pageCount: pdf.numPages,
+      ...details, ...extraction, file, text, pageCount: pdf.numPages,
       language: metadata?.info?.Language ?? metadata?.metadata?.get('dc:language'),
     }
   } finally {

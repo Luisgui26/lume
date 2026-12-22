@@ -80,7 +80,7 @@
   padding-top: max(6px, env(safe-area-inset-top));
   padding-bottom: 6px;
   display: grid;
-  grid-template-columns: 44px 1fr 44px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
   align-items: center;
   border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
 }
@@ -173,3 +173,57 @@
 @media (max-height: 440px) {
   .flow { widows: 1; orphans: 1; }
 }
+.reader .original { font: 500 12px Inter, sans-serif; }
+.flow h2, .flow h3 {
+  margin: .8em 0 .48em;
+  font-size: 1.55em;
+  line-height: 1.22;
+  font-weight: min(800, calc(var(--weight) + 160));
+  text-align: left;
+  break-inside: avoid;
+  break-after: avoid;
+}
+.flow h3 { font-size: 1.22em; }
+.flow :is(h2,h3)[data-center=true], .flow p:is(.caption,.separator) {
+  text-align: center;
+  text-align-last: center;
+}
+.flow p:not(.paragraph) { text-indent: 0; }
+.flow .footnote, .flow .caption { font-size: .84em; line-height: 1.4; }
+.flow .footnote { padding-top: .5em; }
+.flow p.list { padding-inline-start: 1em; text-indent: -1em; }
+.flow .separator { padding-block: .55em; }
+.flow blockquote { margin: .8em 1em; font-style: italic; }
+.flow sup, .flow sub { line-height: 0; }
+.flow figure {
+  margin: .45em auto;
+  break-inside: avoid;
+  cursor: zoom-in;
+}
+.flow figure[aria-describedby] { break-after: avoid; }
+.flow .caption { break-inside: avoid; break-before: avoid; padding-bottom: .6em; }
+.flow figure img {
+  display: block;
+  margin: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: calc(var(--page-height) - 1em);
+  object-fit: contain;
+}
+.flow figure[aria-describedby] img { max-height: max(60px, calc(var(--page-height) - 4em)); }
+.reader .viewer {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: none;
+  padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom);
+  background: var(--paper);
+  color: var(--ink);
+}
+.viewer[open] { display: flex; flex-direction: column; }
+.viewer nav { display: flex; align-items: center; }
+.viewer nav button:last-child { margin-left: auto; }
+.viewer section { flex: 1; overflow: auto; text-align: center; }
+.viewer img { width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; }
+.viewer img.large { width: max(175%, 960px); height: auto; cursor: zoom-out; }

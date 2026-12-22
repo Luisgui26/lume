@@ -33,10 +33,14 @@ async function transaction(mode, run) {
   }
 }
 
-export async function saveBook({ cover, author, ...book }) {
+// Chaves de livros são strings. A chave composta separa a camada editorial sem migrar a base.
+const editorialKey = id => ['editorial',id]
+
+export async function saveBook({ cover, author, blocks, extractionVersion, ...book }) {
   const entry = { id: book.id, title: book.title, importedAt: Date.now(), author, cover }
   const store = () => transaction('readwrite', (books, titles) => {
     books.put(book)
+    if (blocks) books.put({ id:editorialKey(book.id), blocks, extractionVersion })
     titles.put(entry)
   })
   try {
@@ -46,16 +50,18 @@ export async function saveBook({ cover, author, ...book }) {
     entry.cover = null
     await store()
   }
-  return entry
+  return { ...entry, extractionVersion }
 }
 
 export async function getBook(id) {
-  let entry
+  let entry, layer
   const book = await transaction('readonly', (books, titles) => {
     entry = titles.get(id)
+    layer = books.get(editorialKey(id))
     return books.get(id)
   })
-  return book && { ...book, title: entry.result?.title ?? book.title }
+  return book && { ...book, blocks:layer.result?.blocks, extractionVersion:layer.result?.extractionVersion ?? 1,
+    title: entry.result?.title ?? book.title }
 }
 
 // Mescla apenas os campos alterados para que a capa não desfaça uma renomeação.
@@ -77,9 +83,14 @@ export async function savePreview(id, preview) {
 }
 
 export async function getBooks() {
-  const titles = await transaction('readonly', (_, catalog) => catalog.getAll())
+  let layers
+  const titles = await transaction('readonly', (books, catalog) => {
+    layers = books.getAllKeys(IDBKeyRange.bound(['editorial'],['editorial',[]]))
+    return catalog.getAll()
+  })
+  const enhanced = new Set(layers.result.map(key => key[1]))
   const books = await Promise.all(titles.map(async book => ({
-    ...book, progress: await getProgress(book.id),
+    ...book, extractionVersion:enhanced.has(book.id) ? 2 : 1, progress: await getProgress(book.id),
   })))
   const timestamp = book => book.progress?.updatedAt ?? book.importedAt ?? 0
   return books.sort((a, b) => timestamp(b) - timestamp(a))
@@ -88,14 +99,15 @@ export async function getBooks() {
 export async function deleteBook(id) {
   await transaction('readwrite', (books, titles) => {
     books.delete(id)
+    books.delete(editorialKey(id))
     titles.delete(id)
   })
   localStorage.removeItem('lume:' + id)
   if (localStorage.getItem('lume:last') === id) localStorage.removeItem('lume:last')
 }
 
-export async function saveProgress(id, position, percent) {
-  const progress = { position, percent, updatedAt: Date.now() }
+export async function saveProgress(id, position, percent, image) {
+  const progress = { position, percent, image, updatedAt: Date.now() }
   localStorage.setItem('lume:' + id, JSON.stringify(progress))
   localStorage.setItem('lume:last', id)
 }
@@ -140,4 +152,21 @@ export async function importProgress(id, progress) {
   const { position, percent, updatedAt } = progress
   localStorage.setItem('lume:' + id, JSON.stringify({ position, percent, updatedAt }))
   return true
+}
+
+// O texto canônico também é a representação anterior. Restaurar remove só a camada editorial.
+export async function changeExtraction(book, extraction) {
+  await transaction('readwrite', books => {
+    const request = books.getKey(book.id)
+    request.onsuccess = () => {
+      if (!request.result) return
+      const id = editorialKey(book.id)
+      try {
+        if (extraction) books.put({ id, ...extraction })
+        else books.delete(id)
+      } catch {
+        books.transaction.abort()
+      }
+    }
+  })
 }

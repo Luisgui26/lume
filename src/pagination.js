@@ -1,5 +1,47 @@
-﻿// A largura de cada coluna é a da janela de leitura.
-export function measure(flow, starts, length) {
+﻿// Cada imagem ocupa uma posição apenas no fluxo visual, sem deslocar o texto salvo.
+export function readingFlow(book) {
+  const blocks = book.blocks?.filter(b => !['header','footer'].includes(b.type)) ??
+    Array.from(book.text.matchAll(/[^\n]+/g), m => ({
+      type:'paragraph', start:m.index, end:m.index+m[0].length,
+    }))
+  const starts = []
+  let length = 0
+  for (const block of blocks) {
+    starts.push(length)
+    length += Math.max(1,block.end-block.start)
+  }
+
+  function indexAt(offset) {
+    let low = 0, high = starts.length
+    while (low+1 < high) {
+      const mid = Math.floor((low+high)/2)
+      if (starts[mid] <= offset) low = mid
+      else high = mid
+    }
+    return low
+  }
+
+  function locate(position,image) {
+    if (blocks[image]?.type === 'image' && Math.min(book.text.length-1,blocks[image].start) === position) return starts[image]
+    if (position == null) return 0
+    const i = blocks.findIndex(b => b.end > position)
+    if (i < 0) return length-1
+    const b = blocks[i]
+    if (position < b.start && i && position-blocks[i-1].end+1 < b.start-position) return starts[i]-1
+    return starts[i]+Math.max(0,position-b.start)
+  }
+
+  function source(offset) {
+    const i = indexAt(offset)
+    const b = blocks[i]
+    return {position:Math.min(book.text.length-1,b.start+offset-starts[i]),
+      image:b.type === 'image' ? i : undefined, number:b.page}
+  }
+  return {blocks,starts,length,indexAt,locate,source}
+}
+
+// A largura de cada coluna é a da janela de leitura.
+export function measure(flow, {starts,length,indexAt}) {
   const width = flow.getBoundingClientRect().width
   const gap = parseFloat(getComputedStyle(flow).columnGap)
   const stride = width + gap
@@ -8,16 +50,20 @@ export function measure(flow, starts, length) {
   const range = document.createRange()
 
   function character(offset) {
-    // Os índices incluem as quebras de parágrafo do texto armazenado.
-    let low = 0
-    let high = starts.length
-    while (low + 1 < high) {
-      const mid = Math.floor((low + high) / 2)
-      if (starts[mid] <= offset) low = mid
-      else high = mid
+    const i = indexAt(offset)
+    const element = flow.children[i]
+    if (element.tagName === 'FIGURE') return element.getBoundingClientRect()
+    let node = element.firstChild
+    let local = offset-starts[i]
+    if (node.nodeType !== Node.TEXT_NODE || element.childNodes.length > 1) {
+      const walker = document.createTreeWalker(element,NodeFilter.SHOW_TEXT)
+      node = walker.nextNode()
+      while (node && local >= node.length) {
+        local -= node.length
+        node = walker.nextNode()
+      }
+      if (!node) return element.getBoundingClientRect()
     }
-    const node = flow.children[low].firstChild
-    const local = Math.min(node.length - 1, offset - starts[low])
     range.setStart(node, local)
     range.setEnd(node, local + 1)
     return range.getBoundingClientRect()
@@ -73,7 +119,10 @@ function verticalPages(flow, bounds) {
   const breaks = [0]
   for (const paragraph of flow.children) {
     range.selectNodeContents(paragraph)
-    for (const line of range.getClientRects()) {
+    const rect = paragraph.getBoundingClientRect()
+    const atomic = paragraph.matches('figure,h2,h3,.caption') && rect.height <= bounds.height
+    const lines = atomic ? [rect] : range.getClientRects()
+    for (const line of lines) {
       const top = line.top - bounds.top
       const previous = breaks[breaks.length - 1]
       if (line.bottom - bounds.top > previous + bounds.height + 0.5 && top > previous + 1) {
