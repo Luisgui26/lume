@@ -113,11 +113,19 @@ async function integration() {
   await page.evaluate(()=>{localStorage['lume:reader-settings:v1']=JSON.stringify({settings:{layout:{horizontal:32}},profiles:[{name:'Meu',settings:{}}]})})
   if (old) {
     dir = 'dist'
-    await page.evaluate(async()=>{const reg=await navigator.serviceWorker.ready; await reg.update()})
-    await page.waitForFunction(async()=>!!(await navigator.serviceWorker.ready).waiting)
-    await page.close()
-    await new Promise(r=>setTimeout(r,800))
-    await open()
+    await page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.ready
+      await reg.update()
+      const next = reg.installing || reg.waiting
+      if (!next) throw new Error('Nenhuma atualização encontrada')
+      while (next.state === 'installing') {
+        await new Promise(resolve => next.addEventListener('statechange',resolve,{once:true}))
+      }
+      if (next.state !== 'installed') throw new Error(next.state)
+      const changed = new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}))
+      next.postMessage('UPDATE_LUME',[new MessageChannel().port2])
+      await changed
+    })
   }
   await context.setOffline(true)
   await page.reload()

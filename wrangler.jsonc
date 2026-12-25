@@ -1,0 +1,45 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "lume",
+	"main": "server/index.js",
+	"compatibility_date": "2026-12-17",
+	"observability": {
+		"enabled": true,
+		"redact_query_string": true
+	},
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": [
+			"/api",
+			"/api/*"
+		]
+	},
+	// Configure apenas o D1 de produção aqui, seguindo docs/backend-setup.md.
+	"env": {
+		"local": {
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "lume-db"
+				}
+			]
+		},
+		"storage_test": {
+			"r2_buckets": [
+				{
+					"binding": "BOOKS_BUCKET",
+					"bucket_name": "lume-storage"
+				}
+			]
+		}
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "lume-db",
+			"database_id": "8497898c-95ec-4d88-a143-1a4b9677e2f5"
+		}
+	]
+}
