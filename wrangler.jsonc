@@ -3,6 +3,8 @@
 	"name": "lume",
 	"main": "server/index.js",
 	"compatibility_date": "2026-12-17",
+	"compatibility_flags": ["nodejs_compat"],
+	"vars": { "BETTER_AUTH_URL": "https://lume.luisguibarreto8.workers.dev" },
 	"observability": {
 		"enabled": true,
 		"redact_query_string": true
@@ -19,6 +21,7 @@
 	// Configure apenas o D1 de produção aqui, seguindo docs/backend-setup.md.
 	"env": {
 		"local": {
+			"vars": { "BETTER_AUTH_URL": "http://localhost:8787" },
 			"d1_databases": [
 				{
 					"binding": "DB",
@@ -27,6 +30,9 @@
 			]
 		},
 		"storage_test": {
+			"vars": { "BETTER_AUTH_URL": "http://localhost:8787" },
+			"vars": {},
+			"d1_databases": [],
 			"r2_buckets": [
 				{
 					"binding": "BOOKS_BUCKET",

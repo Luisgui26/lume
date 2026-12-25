@@ -12,12 +12,13 @@
     "db:local": "wrangler d1 migrations apply DB --env local --local",
     "db:remote": "wrangler d1 migrations apply lume-db --remote",
     "check:worker": "npm run build && wrangler deploy --dry-run",
-    "test:backend": "npm run build && node --test tests/backend.test.js"
+    "test:backend": "npm run build && node --test tests/backend.test.js tests/auth.test.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/literata": "^5.3.1",
     "@zip.js/zip.js": "^2.28.2",
+    "better-auth": "^1.7.32",
     "culori": "^4.0.2",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

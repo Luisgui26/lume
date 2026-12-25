@@ -57,6 +57,30 @@
 .library :focus-visible { outline: 2px solid var(--olive); outline-offset: 3px; }
 .library .add, .library .primary { padding: 0 17px; }
 .library .add { background: var(--soft); }
+.library .account-link { margin-left: auto; padding: 0 12px; margin-right: 8px; }
+.library .account p { margin: 14px 0; color: var(--muted); }
+.library .account button { width: 100%; margin-top: 6px; }
+.identity { display: flex; align-items: center; gap: 12px; }
+.identity > div { min-width: 0; overflow-wrap: anywhere; }
+.identity > :first-child {
+  flex: 0 0 48px;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--olive);
+  text-align: center;
+  line-height: 48px;
+}
+@media (prefers-color-scheme: dark) {
+  .library dialog.account {
+    color-scheme: dark;
+    --surface: #252722;
+    --text: #f7f6f2;
+    --muted: #cccfc4;
+    --divider: #43473d;
+    --olive: #c6d6b9;
+    --soft: #374232;
+  }
+}
 .library .primary { background: var(--olive); color: var(--surface); }
 .library button:active:enabled { transform: scale(.975); }
 

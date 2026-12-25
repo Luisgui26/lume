@@ -39,6 +39,7 @@ self.addEventListener('message', event => {
 self.addEventListener('fetch', event => {
   const { request } = event
   const url = new URL(request.url)
+  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
   const path = url.pathname === '/index.html' ? '/' : url.pathname
   if (!assets.has(path)) return

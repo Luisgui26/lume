@@ -2,6 +2,7 @@
 import { changeExtraction, deleteBook, getBook, getBooks, getPreferences, getProgress, renameBook, saveBook, savePreview } from './storage'
 import { updateAvailable, applyUpdate } from './offline'
 import Transfer from './Transfer'
+import Account from './Account'
 import './library.css'
 
 function Cover({ book }) {
@@ -219,6 +220,7 @@ export default function Library({ onOpen }) {
   return <main className="library">
     <header>
       <h1>Lume</h1>
+      <Account />
       <input hidden ref={input} type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" onChange={importFile} />
       <button className="add" disabled={!!busy} onClick={add} aria-label="Adicionar livro">
         <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">

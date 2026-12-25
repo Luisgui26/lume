@@ -1,5 +1,7 @@
 # Lume · Como configurar o banco da Cloudflare
 
+**Já configurou o D1 na etapa 08?** Vá direto ao [guia de login com Google](auth-setup.md). A etapa 09 acrescenta uma migration ao banco existente.
+
 **Nesta etapa, configure só o D1.** Ele é o banco que vai guardar dados como títulos e posições de leitura quando houver contas. Você pode concluir este guia no plano gratuito sem ativar o R2 nem cadastrar cartão. Se aparecer uma tela pedindo pagamento, pare e confira se entrou no serviço certo.
 
 PDFs, EPUBs, capas e imagens continuam no dispositivo. Criar o banco não envia livros, não cria contas e não ativa a sincronização. O leitor continua funcionando offline depois do primeiro carregamento e da preparação do cache.
@@ -107,7 +109,7 @@ npx.cmd wrangler d1 migrations list lume-db --remote
 ```
 
 - Se aparecer **No migrations to apply**, o banco já está atualizado. Vá ao passo 8.
-- Em um banco novo, espere encontrar `0001_initial_schema.sql`. Se aparecer algo inesperado, confira o banco e os arquivos antes de prosseguir.
+- Em um banco novo, espere encontrar `0001_initial_schema.sql` e `0002_google_auth.sql`. Em um banco atualizado até a etapa 08.1, espere apenas a segunda. Confira o destino antes de prosseguir.
 
 Com autorização para alterar o banco remoto, execute
 
@@ -153,7 +155,7 @@ Para trabalhar só na interface, use `npm.cmd run dev`. Para gerar a versão de 
 
 ### O que já funciona
 
-- O Worker `lume` prioriza `/api` e `/api/*` antes do [roteamento de arquivos estáticos](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/). Só existe `GET /api/health`. Outros métodos nessa rota retornam 405. As respostas da API são JSON com `no-store`. O cache da PWA só atende arquivos do build.
+- O Worker `lume` prioriza `/api` e `/api/*` antes do [roteamento de arquivos estáticos](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/). `GET /api/health` é público. Veja as rotas de conta no [guia de autenticação](auth-setup.md). Outros métodos nessa rota retornam 405. As respostas da API são JSON com `no-store`. O cache da PWA só atende arquivos do build.
 - A raiz de `wrangler.jsonc` define produção. Antes do passo 5, só há `ASSETS` em produção. `env.local` simula D1. `env.storage_test` isola o R2 simulado. Não publique ambientes de teste. O Workers Builds continua na raiz do projeto com `npm run build` e `npx wrangler deploy`. O gatilho pode exibir o nome antigo `teste-ambiente`, cujo ID foi conferido com o GitHub na etapa 08.
 - O IndexedDB `lume` versão 1 guarda livros e capas em `books` e `titles`, com blocos em `['editorial', id]`. O LocalStorage mantém `lume:<id>`, `lume:last` e `lume:reader-settings:v1`. O identificador e o escopo da PWA continuam em `/`.
 - A [migration inicial](../migrations/0001_initial_schema.sql) já aceita `NULL` em `storage_key`, `cover_key` e `content_key`. Cada campo permanece nulo enquanto a respectiva cópia não existir. Não é necessária outra migration. Para mudanças futuras, adicione um novo arquivo numerado. Não apague o banco local nem edite migrations já aplicadas.
@@ -173,7 +175,7 @@ Ao associar um livro, comparar o SHA-256 dos bytes originais com `file_hash` ape
 
 O progresso guarda o índice UTF-16 do texto e a imagem opcional, por exemplo `{"position":838,"image":4}`, além do percentual e da data em milissegundos Unix. Antes de restaurar, comparar a versão do processador e o hash do texto, como na transferência local. Se o texto mudou, procurar o capítulo, bloco e trecho próximo à posição. Se houver dúvida, pedir confirmação antes de substituir o progresso. A página muda com a fonte e a tela.
 
-Após implementar autenticação, obter o usuário pela sessão e filtrar todas as consultas por proprietário, inclusive exportações e progresso. Usar parâmetros com `prepare().bind()`. A exclusão de usuário fica bloqueada enquanto houver livros. Excluir um livro remove o progresso associado. Arquivar deve preservar o registro. Preferências e perfis acompanham a exclusão da conta.
+Nas futuras rotas privadas, obter o usuário pela sessão e filtrar todas as consultas por proprietário, inclusive exportações e progresso. Usar parâmetros com `prepare().bind()`. A exclusão de usuário fica bloqueada enquanto houver livros. Excluir um livro remove o progresso associado. Arquivar deve preservar o registro. Preferências e perfis acompanham a exclusão da conta.
 
 ### Espaço e backup local propostos
 
@@ -193,6 +195,6 @@ Na consulta da etapa 08, [Workers Free](https://developers.cloudflare.com/worker
 
 1. Só após aprovação dos custos, ative o R2 pelo painel. Liste os buckets com `npx.cmd wrangler r2 bucket list`.
 2. Se o bucket do Lume ainda não existir e a criação tiver sido autorizada, use `npx.cmd wrangler r2 bucket create lume-storage --binding BOOKS_BUCKET --update-config`. Se já existir, confira o proprietário e associe o bucket ao Worker pelo nome `BOOKS_BUCKET`. Mantenha o acesso privado, sem r2.dev ou domínio público.
-3. Implemente autenticação, autorização, limites de tamanho e armazenamento, consentimento, envio e download. Não exponha credenciais ao frontend. Use as chaves validadas de [server/storage.js](../server/storage.js) sob `users/{userId}/books/{bookId}/` para `original.pdf`, `original.epub`, `cover.webp`, `content.json` e `images/`.
+3. Implemente autorização por arquivo, limites de tamanho e armazenamento, consentimento, envio e download. Não exponha credenciais ao frontend. Use as chaves validadas de [server/storage.js](../server/storage.js) sob `users/{userId}/books/{bookId}/` para `original.pdf`, `original.epub`, `cover.webp`, `content.json` e `images/`.
 4. Teste falhas e recuperação antes de habilitar a variável do Worker `REMOTE_STORAGE_ENABLED` com o texto `true`. Sem essa opção, o diagnóstico retorna `disabled` sem acessar o bucket. Quando solicitado com a opção ativa, retorna `available` se o bucket responde ou `unavailable` se faltar a ligação ou houver falha. A variável sozinha não envia arquivos.
 5. Registre chaves no D1 só após confirmar o envio. Na exclusão definitiva, remova os objetos privados e confirme o resultado antes de apagar os registros. Preserve as chaves em caso de falha para repetir a operação com segurança. Excluir no D1 não apaga arquivos do R2.

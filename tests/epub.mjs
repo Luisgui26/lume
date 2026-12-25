@@ -23,7 +23,7 @@ const server = createServer(async (req,res) => {
 server.listen(0,'127.0.0.1')
 const engine = process.env.WEBKIT ? webkit : chromium
 const context = await engine.launchPersistentContext('',{
-  channel:engine === chromium ? 'msedge' : undefined, viewport:{width:390,height:844}
+  channel:engine === chromium && !process.env.CHROMIUM ? 'msedge' : undefined, viewport:{width:390,height:844}
 })
 let page
 const remote = []
@@ -97,6 +97,10 @@ try {
       assert(size>5000)
       console.log('WebKit',size)
     }
+    await page.close()
+    await open()
+    await page.setViewportSize({width:320,height:568})
+    await accountChecks()
     assert.deepEqual(remote,[])
   } else await integration()
 } finally { await context.close(); server.close() }
@@ -110,6 +114,13 @@ async function integration() {
   await page.keyboard.press('ArrowRight')
   const saved = await position()
   assert(saved>0)
+  if (!old) {
+    await page.reload()
+    await page.waitForSelector('.volume img')
+    await accountChecks()
+    await read('Anterior')
+    assert.equal(saved,await position())
+  }
   await page.evaluate(()=>{localStorage['lume:reader-settings:v1']=JSON.stringify({settings:{layout:{horizontal:32}},profiles:[{name:'Meu',settings:{}}]})})
   if (old) {
     dir = 'dist'
@@ -129,10 +140,13 @@ async function integration() {
   }
   await context.setOffline(true)
   await page.reload()
+  await page.locator('.account-link').click()
+  await page.getByText(/Sem conexão para verificar/).waitFor()
+  await page.keyboard.press('Escape')
   await read('Anterior')
   assert.equal(saved,await position())
   await page.reload()
-  assert(await page.locator('.volume img').count())
+  await page.waitForSelector('.volume img')
   console.log('PDF',saved)
   const data = await fixture()
   await upload('bad.txt',data,/Selecione/)
@@ -219,4 +233,36 @@ async function integration() {
   }
   assert.deepEqual(remote,[])
   console.log('OK')
+}
+
+async function accountChecks() {
+  let account = null
+  let reads = 0
+  await page.route('**/api/**',route=>{
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/auth/sign-out') {
+      account = null
+      return route.fulfill({json:{success:true}})
+    }
+    if (path !== '/api/me') return route.fulfill({status:503,json:{}})
+    reads++
+    return route.fulfill({status:account ? 200 : 401,json:account || {error:'guest'}})
+  })
+  assert.equal(reads,0)
+  const show = () => page.locator('.account-link').click()
+  await show()
+  await page.getByText('Modo visitante').waitFor()
+  await page.getByText('Continuar com Google').click()
+  await page.getByText(/temporariamente indisponível/).waitFor()
+  await page.getByText('Continuar sem conta').click()
+  for (const name of ['Ana','Bia']) {
+    account = {id:name,name,email:name+'@example.test'}
+    await show()
+    await page.getByText(account.email).waitFor()
+    await page.getByText('Sair da conta').click()
+    await page.getByText('Modo visitante').waitFor()
+    assert.equal(await page.locator('.identity').count(),0)
+    await page.keyboard.press('Escape')
+  }
+  await page.unroute('**/api/**')
 }
