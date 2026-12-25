@@ -50,8 +50,8 @@ function Options({ book, open, manage, busy }) {
     <div className="actions" ref={menu} popover="auto" id={'options-' + book.id}>
       <button onClick={() => choose('open')}>Abrir livro</button>
       <button onClick={() => choose('rename')}>Renomear livro</button>
-      <button onClick={() => choose('enhance')}>Aprimorar extração</button>
-      {book.extractionVersion >= 2 && <button onClick={() => choose('restore')}>Restaurar texto simples</button>}
+      {book.format !== 'epub' && book.extractionVersion < 2 && <button onClick={() => choose('enhance')}>Aprimorar extração</button>}
+      {book.format !== 'epub' && book.extractionVersion >= 2 && <button onClick={() => choose('restore')}>Restaurar texto simples</button>}
       <button className="danger" onClick={() => choose('delete')}>Excluir livro</button>
     </div>
   </>
@@ -153,7 +153,7 @@ export default function Library({ onOpen }) {
       if (err?.name === 'QuotaExceededError') setError('Espaço insuficiente no dispositivo.')
       else if (err?.name === 'PasswordException') setError('PDFs protegidos por senha ainda não são compatíveis.')
       else if (err?.name === 'InvalidPDFException') setError('Não foi possível abrir o PDF. Verifique se o arquivo está completo.')
-      else setError(err?.name === 'Error' ? err.message : 'Falha na operação. Verifique o PDF e o armazenamento local.')
+      else setError(err?.name === 'Error' ? err.message : 'Falha na operação. Verifique o arquivo e o armazenamento local.')
     } finally {
       setBusy('')
     }
@@ -164,10 +164,15 @@ export default function Library({ onOpen }) {
     event.target.value = ''
     if (!file) return
     run('Importando livro…', async () => {
-      const { extractBook } = await import('./pdf')
+      const extension = file.name.toLowerCase().split('.').pop()
+      const format = file.name.includes('.') ? extension :
+        ({'application/pdf':'pdf','application/epub+zip':'epub'})[file.type]
+      if (!['pdf','epub'].includes(format)) throw new Error('Selecione um arquivo .pdf ou .epub.')
+      const { extractBook } = await (format === 'epub' ? import('./epub') : import('./pdf'))
       const book = await extractBook(file, setBusy)
       setBusy('Salvando livro…')
-      const entry = await saveBook(book)
+      const entry = await saveBook({ ...book, format })
+      if (entry.warning) setError(entry.warning)
       setBooks(list => [entry, ...list])
     })
   }
@@ -214,7 +219,7 @@ export default function Library({ onOpen }) {
   return <main className="library">
     <header>
       <h1>Lume</h1>
-      <input hidden ref={input} type="file" accept=".pdf,application/pdf" onChange={importFile} />
+      <input hidden ref={input} type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" onChange={importFile} />
       <button className="add" disabled={!!busy} onClick={add} aria-label="Adicionar livro">
         <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
           <path d="M3 10h14M10 3v14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -255,8 +260,8 @@ export default function Library({ onOpen }) {
         <path d="M26 13Q17 6 4 9V37Q17 34 26 41Q35 34 48 37V9Q35 6 26 13V41M32 15Q36 12 42 13M32 21Q36 18 42 19"/>
       </svg>
       <h2>Sua biblioteca começa aqui</h2>
-      <p>Escolha um PDF do seu dispositivo para começar a ler.</p>
-      <button className="primary" onClick={add}>Importar primeiro PDF</button>
+      <p>Escolha um PDF ou EPUB do seu dispositivo para começar a ler.</p>
+      <button className="primary" onClick={add}>Importar primeiro livro</button>
     </section>}
     <Transfer run={run} busy={!!busy} refresh={async () => setBooks(await getBooks())} />
     {choice && <BookDialog choice={choice} close={() => setChoice(null)} confirm={confirm} />}

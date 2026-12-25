@@ -36,8 +36,8 @@ async function transaction(mode, run) {
 // Chaves de livros são strings. A chave composta separa a camada editorial sem migrar a base.
 const editorialKey = id => ['editorial',id]
 
-export async function saveBook({ cover, author, blocks, extractionVersion, ...book }) {
-  const entry = { id: book.id, title: book.title, importedAt: Date.now(), author, cover }
+export async function saveBook({ cover, author, warning, blocks, extractionVersion, ...book }) {
+  const entry = { id: book.id, format: book.format, title: book.title, importedAt: Date.now(), author, cover }
   const store = () => transaction('readwrite', (books, titles) => {
     books.put(book)
     if (blocks) books.put({ id:editorialKey(book.id), blocks, extractionVersion })
@@ -50,7 +50,7 @@ export async function saveBook({ cover, author, blocks, extractionVersion, ...bo
     entry.cover = null
     await store()
   }
-  return { ...entry, extractionVersion }
+  return { ...entry, extractionVersion, warning }
 }
 
 export async function getBook(id) {
@@ -60,7 +60,7 @@ export async function getBook(id) {
     layer = books.get(editorialKey(id))
     return books.get(id)
   })
-  return book && { ...book, blocks:layer.result?.blocks, extractionVersion:layer.result?.extractionVersion ?? 1,
+  return book && { format: 'pdf', ...book, blocks:layer.result?.blocks, extractionVersion:layer.result?.extractionVersion ?? 1,
     title: entry.result?.title ?? book.title }
 }
 
@@ -90,7 +90,7 @@ export async function getBooks() {
   })
   const enhanced = new Set(layers.result.map(key => key[1]))
   const books = await Promise.all(titles.map(async book => ({
-    ...book, extractionVersion:enhanced.has(book.id) ? 2 : 1, progress: await getProgress(book.id),
+    format:'pdf', ...book, extractionVersion:enhanced.has(book.id) ? 2 : 1, progress: await getProgress(book.id),
   })))
   const timestamp = book => book.progress?.updatedAt ?? book.importedAt ?? 0
   return books.sort((a, b) => timestamp(b) - timestamp(a))

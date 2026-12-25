@@ -195,6 +195,19 @@
 .flow .separator { padding-block: .55em; }
 .flow blockquote { margin: .8em 1em; font-style: italic; }
 .flow sup, .flow sub { line-height: 0; }
+.flow [data-align=center] { text-align: center; text-indent: 0; }
+.flow [data-align=right] { text-align: right; }
+.flow .row { font-size: .9em; border-bottom: 1px solid currentColor; }
+.flow .reference {
+  display: inline;
+  min-width: 0;
+  min-height: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+}
+.flow[data-breaks] { white-space: pre-line; }
+.reader header:not(:has(.original)) { grid-template-columns: 44px minmax(0, 1fr) 44px; }
 .flow figure {
   margin: .45em auto;
   break-inside: avoid;

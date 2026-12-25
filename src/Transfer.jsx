@@ -31,7 +31,7 @@ export default function Transfer({ run, busy, refresh }) {
 
   return <details className="transfer">
     <summary>Transferir dados de leitura</summary>
-    <p>Guarde o arquivo JSON e os PDFs originais separadamente. No destino, adicione os PDFs antes de importar o JSON.</p>
+    <p>Guarde o arquivo JSON e os livros originais separadamente. No destino, adicione os livros antes de importar o JSON.</p>
     <button disabled={busy} onClick={() => run('Preparando arquivo…', exportTransfer)}>
       Exportar progresso e configurações
     </button>

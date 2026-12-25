@@ -10,6 +10,7 @@ function formatted(text, block) {
     if (run.bold) value = <strong>{value}</strong>
     if (run.italic) value = <em>{value}</em>
     const Tag = run.script || 'span'
+    if (run.target) value = <button className="reference" data-position={run.target.position} data-image={run.target.image}>{value}</button>
     parts.push(<Tag key={run.start}>{value}</Tag>)
     cursor = run.end
   }
@@ -45,14 +46,14 @@ export function Editorial({ book, blocks }) {
     if (b.type === 'image') {
       const caption = blocks[i+1]?.type === 'caption' ? 'caption-'+i : undefined
       return <figure key={i} ref={i === 0 ? root : null} aria-describedby={caption}>
-        <img draggable={false} data-index={i} alt={'Ilustração da página '+b.page} width={Math.ceil(b.width)} height={Math.ceil(b.height)}
+        <img draggable={false} data-index={i} alt={b.alt ?? 'Ilustração da página '+b.page} width={Math.ceil(b.width)} height={Math.ceil(b.height)}
           style={{aspectRatio:b.width+'/'+b.height,width:Math.round(b.width*1.6)+'px'}} />
       </figure>
     }
     const Tag = ({heading:'h2',subheading:'h3',quote:'blockquote',epigraph:'blockquote'})[b.type] ?? 'p'
     return <Tag key={i} ref={i === 0 ? root : null} className={b.type}
       id={b.type === 'caption' ? 'caption-'+(i-1) : undefined}
-      data-center={b.center}>{formatted(book.text,b)}</Tag>
+      data-align={b.align} data-center={b.center}>{formatted(book.text,b)}</Tag>
   })
 }
 

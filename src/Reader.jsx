@@ -170,10 +170,11 @@ export default function Reader({ book, onClose }) {
 
       // Apenas a navegação explícita substitui a referência textual.
       navigate.current = (target, relative = false) => {
-        const next = relative ? page + target : target
+        const offset = typeof target === 'object' ? reading.locate(target.position, target.image) : null
+        const next = offset !== null ? pageAt(offset) : relative ? page + target : target
         if (next === page || next < 0 || next >= total) return
         page = next
-        position = startOf(page)
+        position = offset ?? startOf(page)
         positionRef.current = position
         show(true)
       }
@@ -225,6 +226,7 @@ export default function Reader({ book, onClose }) {
     const x = start.x - rect.left
     let direction
     if (Math.hypot(dx, dy) <= 9 && duration < 420) {
+      if (event.target.closest('[data-position]')) return
       const image = event.target.closest('img[data-index]')
       if (image) {
         setView({ blob: reading.blocks[image.dataset.index].blob })
@@ -247,8 +249,15 @@ export default function Reader({ book, onClose }) {
   return <main className="reader" data-grain={appearance.grain} style={{ ...colors.style, ...styles }} onPointerDownCapture={() => { gesture.current = null }}>
     <article tabIndex={0} style={{ visibility: styles ? undefined : "hidden" }} aria-label={book.title} aria-keyshortcuts="Enter"
       aria-description="Pressione Enter para mostrar ou ocultar os controles de leitura."
+      onClick={event => {
+        const link = event.target.closest('[data-position]')
+        if (link) {
+          event.currentTarget.focus({preventScroll:true})
+          navigate.current?.({position:Number(link.dataset.position), image:link.dataset.image})
+        }
+      }}
       onPointerDown={begin} onPointerUp={end} onPointerCancel={() => { gesture.current = null }}>
-      <div className="page-window"><div className="flow" lang={language} ref={flow}>{paragraphs}</div></div>
+      <div className="page-window"><div className="flow" data-breaks={book.chapters ? true : undefined} lang={language} ref={flow}>{paragraphs}</div></div>
     </article>
     {status && composition.footer !== 'immersive' &&
       <div className={'page-info resting ' + composition.footer} aria-live="polite">
@@ -261,8 +270,8 @@ export default function Reader({ book, onClose }) {
       <header className="reader-bar">
         <button aria-label="Voltar à biblioteca" onClick={onClose}><Arrow /></button>
         <span title={book.title}>{book.title}</span>
-        <button className="original" aria-label="Ver página original" title="Ver página original"
-          aria-haspopup="dialog" onClick={() => setView(status.source)}>PDF</button>
+        {book.format !== 'epub' && <button className="original" aria-label="Ver página original" title="Ver página original"
+          aria-haspopup="dialog" onClick={() => setView(status.source)}>PDF</button>}
         <button className="appearance" aria-label="Aparência da leitura" aria-haspopup="dialog"
           onClick={event => {
             event.currentTarget.focus()

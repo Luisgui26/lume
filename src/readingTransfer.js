@@ -102,7 +102,7 @@ export async function restoreTransfer({ books, preferences }) {
   return [
     'Configurações e perfis importados. Posições recuperadas: ' + restored + '.',
     preserved && 'Posições locais iguais ou mais recentes mantidas: ' + preserved + '.',
-    missing.length && 'Adicione os PDFs originais e importe o JSON novamente: ' + missing.join(', ') + '.',
-    different.length && 'Texto diferente ou PDF duplicado. Posição não aplicada: ' + different.join(', ') + '.',
+    missing.length && 'Adicione os livros originais e importe o JSON novamente: ' + missing.join(', ') + '.',
+    different.length && 'Texto diferente ou livro duplicado. Posição não aplicada: ' + different.join(', ') + '.',
   ].filter(Boolean).join(' ')
 }
