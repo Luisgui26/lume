@@ -102,7 +102,8 @@ try {
     await page.setViewportSize({width:320,height:568})
     await accountChecks()
     assert.deepEqual(remote,[])
-  } else await integration()
+  } else if (process.env.DEVICES) await twoDevices()
+  else await integration()
 } finally { await context.close(); server.close() }
 
 async function integration() {
@@ -215,7 +216,7 @@ async function integration() {
   await choose('Salvar')
   await page.getByRole('button',{name:'Opções de Novo'}).click()
   await choose('Excluir livro')
-  await page.locator('dialog .remove').click()
+  await page.locator('dialog[open] .remove').click()
   await page.waitForFunction(()=>document.querySelectorAll('.volume').length===2)
   await read('Anterior')
   assert.equal(saved,await position())
@@ -248,7 +249,7 @@ async function accountChecks() {
     reads++
     return route.fulfill({status:account ? 200 : 401,json:account || {error:'guest'}})
   })
-  assert.equal(reads,0)
+  assert(reads<=1)
   const show = () => page.locator('.account-link').click()
   await show()
   await page.getByText('Modo visitante').waitFor()
@@ -265,4 +266,139 @@ async function accountChecks() {
     await page.keyboard.press('Escape')
   }
   await page.unroute('**/api/**')
+}
+
+async function twoDevices() {
+  const {exchange} = await import('../server/sync.js')
+  const {getPlatformProxy,unstable_splitSqlQuery} = await import('wrangler')
+  const {env:{DB},dispose} = await getPlatformProxy({environment:'local',persist:false,remoteBindings:false,envFiles:[]})
+  const browser = await chromium.launch({channel:process.env.CHROMIUM ? undefined : 'msedge'})
+  try {
+    for (const name of ['0001_initial_schema','0002_google_auth','0003_sync']) {
+      const sql = await readFile('migrations/'+name+'.sql','utf8')
+      await DB.batch(unstable_splitSqlQuery(sql).map(statement=>DB.prepare(statement)))
+    }
+    for (const id of ['A','B']) await DB.prepare(
+      'INSERT INTO users(id,name,email,created_at,updated_at) VALUES(?,?,?,1,1)'
+    ).bind(id,id,id+'@example.test').run()
+    const url = 'http://127.0.0.1:'+server.address().port
+    const data = await fixture()
+    async function device(width,owner) {
+      const device = await browser.newContext({viewport:{width,height:810}})
+      const tab = await device.newPage()
+      tab.setDefaultTimeout(8000)
+      tab.on('pageerror',err=>console.log(err.message))
+      await tab.route('**/api/**',async route=>{
+        const req = route.request()
+        if (req.url().endsWith('/me')) return route.fulfill({status:owner ? 200 : 401,json:{id:owner,email:owner+'@example.test',name:owner}})
+        if (req.url().endsWith('/sign-out')) {
+          owner = null
+          return route.fulfill({json:{success:true}})
+        }
+        assert.equal(req.headers()['x-lume-account'],owner)
+        const {cursor,changes} = req.postDataJSON()
+        assert(!JSON.stringify(changes).includes('Este livro tem muitas'))
+        await route.fulfill({json:await exchange(DB,owner,cursor,changes)})
+      })
+      await tab.goto(url)
+      if (owner) await tab.getByText('Sincronizado',{exact:false}).first().waitFor()
+      return {tab,device,login:async id=>{
+        owner = id
+        await tab.locator('.account-link').click()
+        await tab.getByText(id+'@example.test').waitFor()
+        await tab.keyboard.press('Escape')
+      }}
+    }
+    const a = await device(1050,null)
+    page = a.tab
+    await upload('Teste.epub',data)
+    await upload('Local.pdf',pdf())
+    await a.login('A')
+    await page.getByText('Adicionar livros locais à conta').waitFor()
+    await page.locator('.sync-panel label').filter({hasText:'Teste'}).click()
+    await page.getByText('Adicionar selecionados').click()
+    await page.waitForSelector('.availability',{state:'attached'})
+    await page.waitForFunction(()=>document.querySelectorAll('.volume .availability').length===1)
+    await read('Teste')
+    await page.keyboard.press('ArrowRight')
+    const saved = await position()
+    assert(saved>0)
+    await page.keyboard.press('Enter')
+    await page.locator('.appearance').click()
+    const choose = name=>page.getByRole('button',{name,exact:true}).first().click()
+    await choose('Noturno')
+    await page.getByText('Perfis de leitura',{exact:true}).click()
+    await page.getByLabel('Nome do perfil').fill('Meu perfil')
+    await choose('Salvar perfil')
+    await choose('Fechar ajustes')
+    await page.waitForTimeout(450)
+    await page.reload()
+    const flush = async tab=>{
+      await tab.getByText('Sincronizar agora').click()
+      await tab.waitForFunction(()=>document.querySelector('.sync-summary')?.textContent.includes('Sincronizado'))
+    }
+    await flush(page)
+    const b = await device(340,'A')
+    page = b.tab
+    await page.locator('.volume .availability').waitFor()
+    assert.equal(await page.locator('.volume').count(),1)
+    await page.locator('.volume').click()
+    await page.getByText(/arquivo ainda/).waitFor()
+    await page.locator('dialog[open] .primary').click()
+    page.once('dialog',popup=>popup.dismiss())
+    await upload('Outro.pdf',pdf())
+    assert.equal(await page.locator('.volume .availability').count(),1)
+    await page.locator('.volume').click()
+    await page.locator('dialog[open] .primary').click()
+    await upload('Arquivo.epub',data)
+    await page.waitForFunction(()=>document.querySelector('.volume') && !document.querySelector('.availability'))
+    await read('Teste')
+    assert.equal(await position(),saved)
+    await page.keyboard.press('Enter')
+    await page.locator('.appearance').click()
+    await page.getByRole('button',{name:'Noturno',exact:true,pressed:true}).waitFor()
+    await page.getByText('Perfis de leitura',{exact:true}).click()
+    await page.getByText('Meu perfil',{exact:true}).waitFor()
+    await page.getByRole('button',{name:'Fechar ajustes'}).click()
+    await page.reload()
+    await read('Teste')
+    await b.device.setOffline(true)
+    for (let i=0;i<4;i++) await page.keyboard.press('ArrowRight')
+    const offline = await position()
+    assert(offline>saved)
+    await page.reload()
+    await read('Teste')
+    assert.equal(await position(),offline)
+    page = a.tab
+    await read('Teste')
+    await page.keyboard.press('ArrowLeft')
+    assert.equal(await position(),0)
+    await page.reload()
+    await flush(page)
+    await b.device.setOffline(false)
+    page = b.tab
+    await page.reload()
+    await flush(page)
+    await page.getByText(/Duas posições/).waitFor()
+    await page.getByText(/Na conta ·/).click()
+    await read('Teste')
+    assert.equal(await position(),0)
+    await page.reload()
+    await b.login('B')
+    await page.waitForFunction(()=>!document.querySelector('.volume'))
+    await b.login('A')
+    await page.waitForSelector('.volume')
+    await page.getByRole('button',{name:'Opções de Teste'}).click()
+    await page.getByText('Remover da conta',{exact:true}).click()
+    await page.locator('dialog[open] .remove').click()
+    await flush(page)
+    await flush(a.tab)
+    await a.tab.getByText(/Removido da conta/).waitFor()
+    await a.tab.locator('.volume').filter({hasText:'Teste'}).click()
+    await a.tab.waitForSelector('.flow')
+    console.log('Duas bibliotecas isoladas, posição',saved,'offline',offline,'OK')
+  } finally {
+    await browser.close()
+    await dispose()
+  }
 }

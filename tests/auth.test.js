@@ -83,6 +83,7 @@ test('Google simulado, isolamento, expiração, revogação e saída', async () 
     }})}
     await migrate(DB,'0001_initial_schema')
     await migrate(DB,'0002_google_auth')
+    await migrate(DB,'0003_sync')
     const post = '/api/auth/sign-in/social'
     assert.equal((await request({},'/api/me')).status,401)
     assert.equal((await request({},post,'','POST')).status,503)
@@ -115,15 +116,34 @@ test('Google simulado, isolamento, expiração, revogação e saída', async () 
     const second = await (await me(b)).json()
     assert.equal(second.email,'bruno@example.test')
     assert.notEqual(first.id,second.id)
+    const send = (cookie,owner,data,from=origin) => worker.fetch(new Request(origin+'/api/sync',{
+      method:'POST',headers:{cookie,origin:from,'X-Lume-Account':owner,'Content-Type':'application/json'},
+      body:JSON.stringify(data),
+    }),env)
+    const peek = {cursor:0,changes:[]}
+    assert.equal((await send('',first.id,peek)).status,401)
+    assert.equal((await send(a,second.id,peek)).status,409)
+    assert.equal((await send(a,first.id,{...peek,user_id:second.id})).status,400)
+    assert.equal((await send(a,first.id,peek,'https://evil.test')).status,403)
+    assert.equal((await send(a,first.id,{cursor:0,changes:Array(11).fill({})})).status,400)
+    assert.equal((await send(a,first.id,{...peek,large:'x'.repeat(50000)})).status,413)
+    const set = {op:crypto.randomUUID(),key:'s:text.size',value:21,base:0}
+    const sync = await send(a,first.id,{cursor:0,changes:[set]})
+    assert.equal(sync.status,200)
+    assert.equal(sync.headers.get('cache-control'),'no-store')
+    assert.equal((await sync.json()).rows[0].value,21)
+    assert.deepEqual((await (await send(b,second.id,peek)).json()).rows,[])
     assert.equal(await DB.prepare('SELECT count(*) AS n FROM account WHERE accessToken IS NOT NULL OR refreshToken IS NOT NULL OR idToken IS NOT NULL').first('n'),0)
     assert.equal((await me(a+'changed')).status,401)
     queries = 0
     assert.equal((await request(env,'/api/auth/sign-out',a,'POST')).status,200)
     console.log('Consultas preparadas na saída',queries)
     assert.equal((await me(a)).status,401)
+    assert.equal((await send(a,first.id,peek)).status,401)
     assert.equal((await me(b)).status,200)
     await DB.prepare('UPDATE session SET expiresAt=? WHERE userId=?').bind(new Date(0).toISOString(),second.id).run()
     assert.equal((await me(b)).status,401)
+    assert.equal((await send(b,second.id,peek)).status,401)
     const renewed = await signIn(env,'alice')
     assert.equal((await (await me(renewed)).json()).id,first.id)
     await DB.prepare('DELETE FROM session WHERE userId=?').bind(first.id).run()

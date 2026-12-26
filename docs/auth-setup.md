@@ -1,6 +1,6 @@
 # Lume · Como entrar com o Google
 
-O leitor funciona em modo visitante. A opção **Conta** fica na biblioteca. Na primeira entrada, o Google confirma sua identidade e o Lume cria um perfil. Os livros, as preferências e o progresso continuam no navegador, compartilhados por quem usa o mesmo perfil do navegador. Sair da conta preserva a biblioteca. A sincronização fica para uma etapa futura.
+O leitor funciona como visitante. A opção **Conta** fica na biblioteca. No primeiro acesso o Google confirma sua identidade. A conta sincroniza os metadados e o progresso dos livros associados, os ajustes e os perfis. Os arquivos continuam locais. Consulte o [guia de sincronização](sync-setup.md) antes de atualizar o banco.
 
 Para testar o login você precisa de um projeto Google e de um cliente OAuth do tipo **Aplicativo da Web**. O ambiente de testes usa o D1 simulado do computador. A produção usa o Worker **lume** e o D1 **lume-db**. O R2 pode ficar desligado.
 
@@ -16,7 +16,7 @@ npm.cmd run lint
 npm.cmd run check:worker
 ```
 
-Espere a aplicação de `0002_google_auth.sql` ou a mensagem de que o banco local já está atualizado. Os testes usam contas fictícias. A última linha simula a publicação. Confira `DB (lume-db)` e `ASSETS`. O aviso de múltiplos ambientes aparece porque a simulação usa a configuração principal. Se a migration falhar, confira o erro e mantenha a pasta `.wrangler` para preservar os dados.
+Espere a aplicação das migrations até `0003_sync.sql` ou a mensagem de que o banco local já está atualizado. Os testes usam contas fictícias. A última linha simula a publicação. Confira `DB (lume-db)` e `ASSETS`. O aviso de múltiplos ambientes aparece porque a simulação usa a configuração principal. Se a migration falhar, confira o erro e mantenha a pasta `.wrangler` para preservar os dados.
 
 ## 2. Prepare a tela do Google
 
@@ -85,7 +85,7 @@ npx.cmd wrangler d1 info lume-db
 npx.cmd wrangler d1 migrations list lume-db --remote
 ```
 
-Compare o ID do banco com o `database_id` da raiz de `wrangler.jsonc`. Na auditoria desta etapa, o banco já tinha `0001_initial_schema.sql`. O esperado é apenas **0002_google_auth.sql** pendente. Se o banco estiver atualizado, siga para o passo 7. Se aparecer outra alteração, confira a conta e o histórico.
+Compare o ID do banco com o `database_id` da raiz de `wrangler.jsonc`. Para um banco da etapa 08, espere as migrations 0002 e 0003. Se a etapa 09 já foi concluída, siga a [verificação de duplicatas e atualização da etapa 10](sync-setup.md#publicação-autorizada). Se aparecer outra alteração, confira a conta e o histórico.
 
 Quando autorizar a alteração do banco de produção, execute
 
@@ -159,12 +159,12 @@ O Worker inicializa Better Auth 1.7.32 por requisição de conta com `env.DB`. O
 
 A migration acrescenta verificação de e-mail, foto e datas ISO a `users`, mantendo IDs, datas originais em milissegundos e chaves estrangeiras. `account` identifica o provedor por par único, `session` guarda a sessão, `verification` guarda dados transitórios de validação e `rateLimit` controla tentativas. Os campos de tokens Google e senha aceitam apenas NULL. A associação implícita por e-mail está desativada. Se um cadastro anterior já usar aquele e-mail sem vínculo, investigar a titularidade antes de associar. A validação de esquema ocorre nos testes para evitar introspecção repetida em cada requisição.
 
-Em futuras rotas privadas, obtenha o proprietário com `currentUser` no servidor. Negue acesso sem sessão válida e propague os cabeçalhos de renovação. Use `env.DB.prepare('SELECT id FROM books WHERE user_id = ? AND id = ?').bind(user.id, bookId)`. Mantenha a biblioteca atual em um espaço local independente. Crie espaços específicos por conta, filtre consultas e caches por ID da sessão validada e peça autorização explícita antes de copiar qualquer item local.
+Em rotas privadas, obtenha o proprietário com `currentUser` no servidor. Negue acesso sem sessão válida e propague os cabeçalhos de renovação. Use `env.DB.prepare('SELECT id FROM books WHERE user_id = ? AND id = ?').bind(user.id, bookId)`. Mantenha a biblioteca atual em um espaço local independente. Crie espaços específicos por conta, filtre consultas e caches por ID da sessão validada e peça autorização explícita antes de copiar qualquer item local.
 
 O limite do plano Free é de 3 MiB compactados, 10 ms de CPU por requisição e 100 mil requisições dinâmicas por dia. O pacote local ficou em cerca de 332 KiB compactados. O frontend cresceu cerca de 1,3 kB com gzip. No D1 descartável foram preparadas 15 instruções na primeira entrada simulada, 2 na consulta normal de sessão e 7 na saída. Os números variam com renovação, limpeza e tentativas. O tempo de CPU precisa ser medido na Cloudflare com login real. Confira [limites de Workers](https://developers.cloudflare.com/workers/platform/limits/) e [limites D1](https://developers.cloudflare.com/d1/platform/limits/).
 
 ## Proposta de aviso de privacidade
 
-Ao continuar com Google, você compartilha com o Lume seu identificador Google, nome, e-mail verificado e foto para criar e reconhecer sua conta. A Cloudflare processa a sessão, os dados da conta e controles de segurança, incluindo uma chave baseada no IP e na rota para limitar tentativas. O navegador usa um cookie de sessão e pode buscar sua foto diretamente no Google ao abrir a conta. Os arquivos e as posições de leitura ficam no navegador. Quem usa o mesmo perfil de navegador pode acessar esses dados. Sair encerra a sessão do Lume nesse contexto.
+Ao continuar com Google, você compartilha com o Lume seu identificador Google, nome, e-mail verificado e foto para criar e reconhecer sua conta. A Cloudflare processa a sessão, os dados da conta e controles de segurança, incluindo uma chave baseada no IP e na rota para limitar tentativas. O navegador usa um cookie de sessão e pode buscar sua foto diretamente no Google ao abrir a conta. Arquivos ficam no navegador. A conta armazena títulos, autores, identificadores SHA-256, posição de leitura dos livros associados, preferências e perfis. Consulte o [guia de sincronização](sync-setup.md) para conferir os dados enviados e as opções de remoção. Quem usa o mesmo perfil de navegador pode acessar esses dados. Sair encerra a sessão do Lume nesse contexto.
 
 Antes da abertura pública, definir o controlador e seu canal de contato, finalidade e base legal de cada tratamento, prazos de retenção e limpeza de sessões, verificações e limites expirados. Revisar registros do provedor, operadores e transferências internacionais. Preparar procedimentos para acesso, correção, exportação, exclusão e incidentes, incluindo cópias de segurança. Documentar tratamento de solicitações e revisar a política à luz da LGPD.

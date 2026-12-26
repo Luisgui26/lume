@@ -266,3 +266,14 @@
   border-radius: 8px;
   font-size: 14px;
 }
+
+.sync-panel { padding: 12px 0; border-bottom: 1px solid var(--divider); font-size: 14px; color: var(--muted); }
+.sync-summary { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+.sync-summary small, .sync-panel label { display:block; }
+.sync-panel summary, .sync-panel label { cursor:pointer; padding: 8px 0; }
+.sync-panel input { accent-color:var(--olive); }
+.library .sync-panel button { padding:0 9px; text-decoration:underline; text-underline-offset:4px; }
+.sync-panel p { max-width:62ch; }
+.sync-panel details { padding-block:4px; }
+.availability { font-size:12px; color:var(--olive); }
+.library .actions button { height:auto; line-height:1.35; }

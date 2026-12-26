@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { selectAccount } from './sync'
+
 const messages = {
   loading:'Conferindo a sessão…',
   login:'Abrindo o Google…',
@@ -47,6 +49,7 @@ export default function Account() {
       })
       if (pending.current !== controller) return
       if (result.status === 401) {
+        selectAccount('')
         setState(connected.current ? 'expired' : 'guest')
         connected.current = false
         return
@@ -61,6 +64,7 @@ export default function Account() {
         return
       }
       if (action === 'logout') {
+        selectAccount('')
         connected.current = false
         channel.current?.postMessage('changed')
         setState('guest')
@@ -68,6 +72,7 @@ export default function Account() {
       }
       if (!data.id || !data.email || !data.name) throw new Error()
       connected.current = true
+      selectAccount(data.id)
       setUser(data)
       setState('connected')
     } catch {
@@ -137,7 +142,7 @@ export default function Account() {
         <div><strong>{user.name}</strong><br/>{user.email}</div>
       </div>}
       <p>{user ? 'Sua conta identifica você no Lume.' : 'Ao entrar com o Google pela primeira vez, o Lume cria seu perfil com nome, e-mail e foto.'}</p>
-      <p>Os livros ficam neste navegador. Quem usa o mesmo perfil do navegador pode abri-los, mesmo depois que você sair. A conta ainda não sincroniza a biblioteca.</p>
+      <p>A conta sincroniza títulos, progresso, preferências e perfis. PDFs, EPUBs e capas ficam neste navegador. Pessoas no mesmo perfil do navegador compartilham o armazenamento local.</p>
       {user || state === 'failedLogout' ?
         <button className="primary" onClick={()=>check('logout')}>Sair da conta</button> :
         <button className="primary" disabled={busy || state === 'offline'} onClick={()=>check('login')}>Continuar com Google</button>}

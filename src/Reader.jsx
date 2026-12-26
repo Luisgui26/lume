@@ -88,6 +88,9 @@ export default function Reader({ book, onClose }) {
   const initial = useMemo(() => reading.locate(book.progress?.position,book.progress?.image),[reading,book])
   const positionRef = useRef(initial)
   const pending = useRef(null)
+  const saved = useRef(book.preferences)
+  const owner = useRef(book.readerOwner)
+  const link = useRef(book.sync && {...book.sync,rev:book.progress?.rev})
   const language = typeof book.language === 'string' && book.language.trim() || 'pt-BR'
   const paragraphs = useMemo(() => <Editorial book={book} blocks={reading.blocks} />, [book,reading])
 
@@ -95,7 +98,7 @@ export default function Reader({ book, onClose }) {
     if (!pending.current) return
     const data = pending.current
     pending.current = null
-    savePreferences(data).then(() => setSaveError(false), () => setSaveError(true))
+    savePreferences(data,owner.current,saved.current).then(() => { saved.current = data; setSaveError(false) }, () => setSaveError(true))
   }
 
   function update(data) {
@@ -165,7 +168,7 @@ export default function Reader({ book, onClose }) {
         const percent = page === total - 1 ? 100 : Math.floor(source.position * 100 / book.text.length)
         setStatus({ page, total, percent, source })
         const anchor = !opened.current && book.progress ? book.progress : source
-        if (save) saveProgress(book.id, anchor.position, percent, anchor.image).catch(() => setError(true))
+        if (save) saveProgress(book.id, anchor.position, percent, anchor.image,link.current,book.text.length,opened.current || !book.progress).catch(() => setError(true))
       }
 
       // Apenas a navegação explícita substitui a referência textual.

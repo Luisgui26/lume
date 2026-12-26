@@ -3,6 +3,9 @@ import { changeExtraction, deleteBook, getBook, getBooks, getPreferences, getPro
 import { updateAvailable, applyUpdate } from './offline'
 import Transfer from './Transfer'
 import Account from './Account'
+import { account, edit, record } from './sync'
+import { addMetadata, compatible, findLocal, identifyFile, identifyText } from './catalog'
+import SyncPanel from './SyncPanel'
 import './library.css'
 
 function Cover({ book }) {
@@ -50,10 +53,14 @@ function Options({ book, open, manage, busy }) {
     </button>
     <div className="actions" ref={menu} popover="auto" id={'options-' + book.id}>
       <button onClick={() => choose('open')}>Abrir livro</button>
+      {book.remoteOnly && <button onClick={() => choose('attach')}>Importar arquivo deste livro</button>}
       <button onClick={() => choose('rename')}>Renomear livro</button>
-      {book.format !== 'epub' && book.extractionVersion < 2 && <button onClick={() => choose('enhance')}>Aprimorar extração</button>}
-      {book.format !== 'epub' && book.extractionVersion >= 2 && <button onClick={() => choose('restore')}>Restaurar texto simples</button>}
-      <button className="danger" onClick={() => choose('delete')}>Excluir livro</button>
+      {!book.remoteOnly && book.format !== 'epub' && book.extractionVersion < 2 && <button onClick={() => choose('enhance')}>Aprimorar extração</button>}
+      {!book.remoteOnly && book.format !== 'epub' && book.extractionVersion >= 2 && <button onClick={() => choose('restore')}>Restaurar texto simples</button>}
+      {book.owner && !book.archived && <button className="danger" onClick={()=>choose('remove')}>Remover da conta</button>}
+      {book.archived && <button onClick={()=>choose('recover')}>Recolocar na conta</button>}
+      {!book.remoteOnly && <button className="danger" onClick={() => choose('delete')}>
+        {book.owner ? 'Remover arquivo deste dispositivo' : 'Excluir livro'}</button>}
     </div>
   </>
 }
@@ -61,7 +68,13 @@ function Options({ book, open, manage, busy }) {
 function BookDialog({ choice, close, confirm }) {
   const dialog = useRef(null)
   const [title, setTitle] = useState(choice.book.title)
-  const rename = choice.action === 'rename'
+  const {action,book} = choice
+  const rename = action === 'rename'
+  const attach = action === 'attach'
+  const remove = action === 'remove'
+  const recover = action === 'recover'
+  const heading = rename ? 'Renomear livro' : attach ? book.title : remove ? 'Remover da conta?' :
+    recover ? 'Recolocar na conta?' : book.owner ? 'Remover arquivo local?' : 'Excluir livro?'
   useEffect(() => {
     const element = dialog.current
     element.showModal()
@@ -73,14 +86,19 @@ function BookDialog({ choice, close, confirm }) {
       event.preventDefault()
       confirm(title.trim())
     }}>
-      <h2 id="dialog-title">{rename ? 'Renomear livro' : 'Excluir livro?'}</h2>
+      <h2 id="dialog-title">{heading}</h2>
       {rename ? <label>Título do livro
-        <input required value={title} onChange={event => setTitle(event.target.value)} />
-      </label> : <p>“{title}” e seu progresso de leitura serão removidos da biblioteca local.</p>}
+        <input required maxLength={500} value={title} onChange={event => setTitle(event.target.value)} />
+      </label> : attach ? <p>Este livro está na sua biblioteca, mas o arquivo ainda não está disponível neste dispositivo.</p> :
+        remove ? <p>“{title}” sairá da conta. Os arquivos locais continuarão acessíveis e o progresso ficará guardado para recuperação.</p> :
+        recover ? <p>O livro voltará à conta com o último progresso disponível.</p> :
+        book.owner ? <p>O arquivo e a capa serão removidos daqui. Guarde seu original. Os dados sincronizados ficam na conta.</p> :
+        <p>“{title}” e seu progresso de leitura serão removidos da biblioteca local.</p>}
       <div>
         <button type="button" onClick={close}>Cancelar</button>
         <button className={rename ? 'primary' : 'primary remove'} disabled={rename && !title.trim()}>
-          {rename ? 'Salvar' : 'Excluir livro'}
+          {rename ? 'Salvar' : attach ? 'Importar arquivo deste livro' : remove ? 'Remover da conta' :
+            recover ? 'Recolocar na conta' : book.owner ? 'Remover arquivo' : 'Excluir livro'}
         </button>
       </div>
     </form>
@@ -89,7 +107,11 @@ function BookDialog({ choice, close, confirm }) {
 
 export default function Library({ onOpen }) {
   const input = useRef(null)
-  const [books, setBooks] = useState([])
+  const target = useRef(null)
+  const owner = account()
+  const refresh = async () => setBooks(await getBooks())
+  const [allBooks, setBooks] = useState([])
+  const books = allBooks.filter(item=>!item.owner || item.owner === owner)
   const [busy, setBusy] = useState('Carregando biblioteca…')
   const [error, setError] = useState('')
   const [choice, setChoice] = useState(null)
@@ -108,8 +130,8 @@ export default function Library({ onOpen }) {
     })
   }
 
-  const recent = books.find(book => book.progress)
-  const missing = books.find(book => book.cover === undefined)?.id
+  const recent = books.find(book => book.progress && !book.remoteOnly && !book.archived)
+  const missing = books.find(book => book.cover === undefined && !book.remoteOnly)?.id
 
   useEffect(() => {
     let active = true
@@ -120,7 +142,9 @@ export default function Library({ onOpen }) {
     }).finally(() => {
       if (active) setBusy('')
     })
-    return () => { active = false }
+    const reload = ()=>getBooks().then(list=>{ if (active) setBooks(list) }).catch(()=>setError('Confira o espaço no navegador.'))
+    window.addEventListener('lume-catalog',reload)
+    return () => { active = false; window.removeEventListener('lume-catalog',reload) }
   }, [])
 
   // undefined indica um livro antigo. null indica que a capa alternativa já foi escolhida.
@@ -163,26 +187,49 @@ export default function Library({ onOpen }) {
   function importFile(event) {
     const file = event.target.files[0]
     event.target.value = ''
-    if (!file) return
+    const expected = target.current
+    target.current = null
+    if (!file || owner !== account()) return
     run('Importando livro…', async () => {
       const extension = file.name.toLowerCase().split('.').pop()
       const format = file.name.includes('.') ? extension :
         ({'application/pdf':'pdf','application/epub+zip':'epub'})[file.type]
       if (!['pdf','epub'].includes(format)) throw new Error('Selecione um arquivo .pdf ou .epub.')
+      let hash
+      if (owner) {
+        hash = await identifyFile(file)
+        if (owner !== account()) throw new Error('A conta mudou.')
+        if (expected && hash !== expected.hash &&
+            !window.confirm('Arquivo diferente do livro escolhido. Importar como outro livro?')) return
+        if (await findLocal(owner,hash)) throw new Error('Este arquivo já está neste dispositivo para esta conta.')
+        if (record('b:'+hash).value === null && !window.confirm('Livro removido da conta. Guardar uma cópia local para poder recolocá-lo?')) return
+      }
       const { extractBook } = await (format === 'epub' ? import('./epub') : import('./pdf'))
       const book = await extractBook(file, setBusy)
       setBusy('Salvando livro…')
-      const entry = await saveBook({ ...book, format })
+      const textHash = owner ? await identifyText(book) : undefined
+      if (owner !== account()) throw new Error('A conta mudou.')
+      const entry = await saveBook({ ...book, format, owner:owner || undefined,hash,textHash })
+      if (owner) addMetadata(owner,entry,file)
       if (entry.warning) setError(entry.warning)
-      setBooks(list => [entry, ...list])
+      await refresh()
     })
   }
 
   function open(id) {
+    const entry = books.find(item=>item.id===id)
+    if (entry?.owner && entry.owner !== account()) return
+    if (entry?.remoteOnly) return setChoice({action:'attach',book:entry})
     run('Abrindo livro…', async () => {
       const book = await getBook(id)
       if (!book) throw new Error('Livro indisponível. Atualize a biblioteca.')
-      onOpen({ ...book, progress: await getProgress(id), preferences: await getPreferences() })
+      let progress = await getProgress(id,book.sync)
+      if (book.sync && progress?.textHash && !compatible(progress,book)) {
+        if (!window.confirm('A extração mudou. Abrir no percentual aproximado ('+progress.percent+'%)? Cancelar mantém a posição salva.')) return
+        progress = {...progress,position:Math.min(book.text.length-1,Math.floor(book.text.length*progress.percent/100)),image:undefined}
+      }
+      const preferences = await getPreferences(owner)
+      if (account() === owner) onOpen({ ...book, readerOwner:owner, progress,preferences })
     })
   }
 
@@ -197,6 +244,7 @@ export default function Library({ onOpen }) {
         const { extractBook } = await import('./pdf')
         extraction = await extractBook(current.file,setBusy,current)
       }
+      if (account() !== owner) return
       await changeExtraction(current,extraction)
       setBooks(await getBooks())
     })
@@ -205,18 +253,30 @@ export default function Library({ onOpen }) {
   function confirm(title) {
     const { book, action } = choice
     setChoice(null)
+    if (book.owner && book.owner !== account()) return
+    if (action === 'attach') {
+      target.current = book
+      input.current.click()
+      return
+    }
     run('Atualizando biblioteca…', async () => {
       if (action === 'rename') {
-        await renameBook(book.id, title)
-        setBooks(list => list.map(item => item.id === book.id ? { ...item, title } : item))
+        await renameBook(book,title)
+      } else if (action === 'remove') {
+        edit('b:'+book.hash,null,owner)
+      } else if (action === 'recover') {
+        const current = await getBook(book.id)
+        if (!current) throw new Error('Confira o arquivo local.')
+        edit('b:'+book.hash,{title:book.title,author:book.author || null,format:book.format,
+          size:current.file.size,version:book.version,imported:book.importedAt},owner)
       } else {
         await deleteBook(book.id)
-        setBooks(list => list.filter(item => item.id !== book.id))
       }
+      await refresh()
     })
   }
 
-  const add = () => input.current.click()
+  const add = () => { target.current = null; input.current.click() }
   return <main className="library">
     <header>
       <h1>Lume</h1>
@@ -229,6 +289,7 @@ export default function Library({ onOpen }) {
         <span>Adicionar livro</span>
       </button>
     </header>
+    <SyncPanel key={owner} books={books} run={run} busy={!!busy} refresh={refresh} />
     {available && <div className="update">
       Uma nova versão do Lume está disponível.
       <button disabled={!!busy} onClick={upgrade}>Atualizar</button>
@@ -250,6 +311,9 @@ export default function Library({ onOpen }) {
         <button className="volume" disabled={!!busy} onClick={() => open(book.id)} title={book.title}>
           <Cover book={book} />
           <span className="title">{book.title}</span>
+          {book.remoteOnly && <span className="availability">Importar arquivo · {book.format.toUpperCase()} · {book.progress?.percent ?? 0}%</span>}
+          {book.archived && <span className="availability">Removido da conta · cópia local</span>}
+          {owner && !book.owner && <span className="availability">Somente local</span>}
           {book.author && <span className="author">{book.author}</span>}
         </button>
         <div className="details">
@@ -266,6 +330,6 @@ export default function Library({ onOpen }) {
       <button className="primary" onClick={add}>Importar primeiro livro</button>
     </section>}
     <Transfer run={run} busy={!!busy} refresh={async () => setBooks(await getBooks())} />
-    {choice && <BookDialog choice={choice} close={() => setChoice(null)} confirm={confirm} />}
+    {choice && (!choice.book.owner || choice.book.owner === owner) && <BookDialog choice={choice} close={() => setChoice(null)} confirm={confirm} />}
   </main>
 }

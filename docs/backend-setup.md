@@ -1,6 +1,6 @@
 # Lume · Como configurar o banco da Cloudflare
 
-**Já configurou o D1 na etapa 08?** Vá direto ao [guia de login com Google](auth-setup.md). A etapa 09 acrescenta uma migration ao banco existente.
+**D1 e login já configurados?** Siga o [guia de sincronização](sync-setup.md). Se você concluiu a etapa 08 e precisa configurar o Google, veja o [guia de conta](auth-setup.md).
 
 **Nesta etapa, configure só o D1.** Ele é o banco que vai guardar dados como títulos e posições de leitura quando houver contas. Você pode concluir este guia no plano gratuito sem ativar o R2 nem cadastrar cartão. Se aparecer uma tela pedindo pagamento, pare e confira se entrou no serviço certo.
 
@@ -109,7 +109,7 @@ npx.cmd wrangler d1 migrations list lume-db --remote
 ```
 
 - Se aparecer **No migrations to apply**, o banco já está atualizado. Vá ao passo 8.
-- Em um banco novo, espere encontrar `0001_initial_schema.sql` e `0002_google_auth.sql`. Em um banco atualizado até a etapa 08.1, espere apenas a segunda. Confira o destino antes de prosseguir.
+- Em um banco novo, espere encontrar `0001_initial_schema.sql`, `0002_google_auth.sql` e `0003_sync.sql`. Em um banco atualizado até a etapa 08.1, espere as duas últimas. Confira o destino antes de prosseguir.
 
 Com autorização para alterar o banco remoto, execute
 
@@ -155,7 +155,7 @@ Para trabalhar só na interface, use `npm.cmd run dev`. Para gerar a versão de 
 
 ### O que já funciona
 
-- O Worker `lume` prioriza `/api` e `/api/*` antes do [roteamento de arquivos estáticos](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/). `GET /api/health` é público. Veja as rotas de conta no [guia de autenticação](auth-setup.md). Outros métodos nessa rota retornam 405. As respostas da API são JSON com `no-store`. O cache da PWA só atende arquivos do build.
+- O Worker `lume` prioriza `/api` e `/api/*` antes do [roteamento de arquivos estáticos](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/). `GET /api/health` é público. A rota privada `POST /api/sync` usa a sessão do Worker. Veja as rotas de conta no [guia de autenticação](auth-setup.md). Outros métodos nessa rota retornam 405. As respostas da API são JSON com `no-store`. O cache da PWA só atende arquivos do build.
 - A raiz de `wrangler.jsonc` define produção. Antes do passo 5, só há `ASSETS` em produção. `env.local` simula D1. `env.storage_test` isola o R2 simulado. Não publique ambientes de teste. O Workers Builds continua na raiz do projeto com `npm run build` e `npx wrangler deploy`. O gatilho pode exibir o nome antigo `teste-ambiente`, cujo ID foi conferido com o GitHub na etapa 08.
 - O IndexedDB `lume` versão 1 guarda livros e capas em `books` e `titles`, com blocos em `['editorial', id]`. O LocalStorage mantém `lume:<id>`, `lume:last` e `lume:reader-settings:v1`. O identificador e o escopo da PWA continuam em `/`.
 - A [migration inicial](../migrations/0001_initial_schema.sql) já aceita `NULL` em `storage_key`, `cover_key` e `content_key`. Cada campo permanece nulo enquanto a respectiva cópia não existir. Não é necessária outra migration. Para mudanças futuras, adicione um novo arquivo numerado. Não apague o banco local nem edite migrations já aplicadas.

@@ -16,6 +16,7 @@ test('Worker local separa API, assets e navegações da SPA', async () => {
     })
     assert.deepEqual(await (await get('/api/health')).json(),{status:'ok',service:'lume-api'})
     assert.equal((await get('/api/me')).status,401)
+    assert.equal((await get('/api/sync')).status,405)
     assert.equal((await get('/api/auth/migrate')).status,404)
     for (const path of ['/api','/api/users']) {
       const response = await get(path)

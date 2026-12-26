@@ -12,7 +12,7 @@
     "db:local": "wrangler d1 migrations apply DB --env local --local",
     "db:remote": "wrangler d1 migrations apply lume-db --remote",
     "check:worker": "npm run build && wrangler deploy --dry-run",
-    "test:backend": "npm run build && node --test tests/backend.test.js tests/auth.test.js"
+    "test:backend": "npm run build && node --test --test-concurrency=1 tests/backend.test.js tests/auth.test.js tests/sync.test.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

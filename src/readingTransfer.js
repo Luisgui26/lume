@@ -1,7 +1,7 @@
 ﻿import { getBook, getBooks, getPreferences, importProgress, savePreferences } from './storage'
 import { validate } from './readingSettings'
 
-async function fingerprint(bytes) {
+export async function fingerprint(bytes) {
   const hash = await crypto.subtle.digest('SHA-256', bytes)
   return Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, '0')).join('')
 }
@@ -17,6 +17,7 @@ async function identify(id) {
 export async function exportTransfer() {
   const books = []
   for (const { id, title, progress } of await getBooks()) {
+    if (id.startsWith('remote-')) continue
     books.push({ id, title, ...await identify(id), progress })
   }
   const data = { format: 'lume', version: 1, books, preferences: await getPreferences() }
@@ -79,7 +80,7 @@ function mergeProfiles(current, incoming) {
 
 export async function restoreTransfer({ books, preferences }) {
   const local = []
-  for (const { id } of await getBooks()) local.push({ id, ...await identify(id) })
+  for (const { id,remoteOnly } of await getBooks()) if (!remoteOnly) local.push({ id, ...await identify(id) })
   const missing = []
   const different = []
   let restored = 0
