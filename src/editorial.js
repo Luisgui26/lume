@@ -7,6 +7,17 @@ function rolesOf(node, roles = new Map(), inherited) {
   return roles
 }
 
+// IDs dos versaletes no subconjunto de Times New Roman com mapa Unicode incompleto.
+function pdfLetter(item, font) {
+  if (item.str !== '\0' || !font?.name?.endsWith('+TimesNewRomanPSMT')) return item.str
+  const widths = font.widths
+  if (widths?.[3469] !== 479.98047 || widths[3471] !== 506.83594) return item.str
+  const width = item.width * 1000 / item.height
+  if (Math.abs(width - widths[3469]) < .001) return 'T'
+  if (Math.abs(width - widths[3471]) < .001) return 'V'
+  return item.str
+}
+
 export function readLines(items, viewport, tree, fonts, base = 0) {
   const roles = rolesOf(tree)
   const stack = []
@@ -39,7 +50,7 @@ export function readLines(items, viewport, tree, fonts, base = 0) {
       start: line.text.length, end: line.text.length + item.str.length,
       bold: !!bold, italic: !!italic, script,
     })
-    line.text += item.str
+    line.text += pdfLetter(item,font)
     line.end = x + item.width
     if (viewport) {
       const [left, top] = viewport.convertToViewportPoint(x,y)

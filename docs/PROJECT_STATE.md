@@ -8,6 +8,8 @@ entre dispositivos em produção ainda precisam de confirmação.
 
 ## Funcionalidades e decisões
 
+- Novas importa??es de PDF recuperam T e V isolados com Unicode nulo pela largura em um subconjunto espec?fico de Times New Roman.
+- O leitor de EPUB exibe versaletes Adobe (U+F761 a U+F77A) como A-Z sem alterar o texto salvo.
 - Biblioteca local com importação de PDF e EPUB, processamento editorial, leitura paginada, temas, ajustes, progresso e suporte offline.
 - Transferência de dados de leitura e login Google via Better Auth.
 - A conta sincroniza catálogo, progresso, preferências e perfis. O hash SHA-256 identifica o mesmo arquivo dentro da conta.

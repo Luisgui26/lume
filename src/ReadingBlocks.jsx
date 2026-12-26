@@ -1,5 +1,7 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 
+import { epubDisplayText } from './epubFlow'
+
 function formatted(text, block) {
   let cursor = block.start
   if (!block.runs?.length) return text.slice(cursor,block.end)
@@ -42,6 +44,7 @@ export function Editorial({ book, blocks }) {
       for (const url of urls.values()) URL.revokeObjectURL(url)
     }
   }, [blocks])
+  const text = book.format === 'epub' ? epubDisplayText(book.text) : book.text
   return blocks.map((b,i) => {
     if (b.type === 'image') {
       const caption = blocks[i+1]?.type === 'caption' ? 'caption-'+i : undefined
@@ -53,7 +56,7 @@ export function Editorial({ book, blocks }) {
     const Tag = ({heading:'h2',subheading:'h3',quote:'blockquote',epigraph:'blockquote'})[b.type] ?? 'p'
     return <Tag key={i} ref={i === 0 ? root : null} className={b.type}
       id={b.type === 'caption' ? 'caption-'+(i-1) : undefined}
-      data-align={b.align} data-center={b.center}>{formatted(book.text,b)}</Tag>
+      data-align={b.align} data-center={b.center}>{formatted(text,b)}</Tag>
   })
 }
 

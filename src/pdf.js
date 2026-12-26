@@ -92,7 +92,7 @@ export async function extractBook(file, report, previous) {
   if (!new TextDecoder().decode(data.subarray(0, 1024)).includes('%PDF-')) {
     throw new Error('Selecione um PDF válido.')
   }
-  const task = getDocument({ ...resources, data })
+  const task = getDocument({ ...resources, fontExtraProperties:true, data })
   try {
     const pdf = await task.promise
     const metadata = await pdf.getMetadata().catch(() => null)

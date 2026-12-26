@@ -3,6 +3,16 @@ import assert from 'node:assert/strict'
 import { readLines, structure } from '../src/editorial.js'
 import { readingFlow } from '../src/pagination.js'
 
+import { epubDisplayText } from '../src/epubFlow.js'
+
+test('EPUB: Adobe small caps', () => {
+  const text = 'vendo \uf774\uf776 e comendo um sandu\u00edche'
+  const visible = epubDisplayText(text)
+  assert.equal(visible,'vendo TV e comendo um sandu\u00edche')
+  assert.equal(visible.length,text.length)
+  assert.equal(epubDisplayText('TV \ue001 vendo  e'),'TV \ue001 vendo  e')
+})
+
 const viewport = { rotation:0, userUnit:1, convertToViewportPoint:(x,y) => [x,800-y] }
 function item(str, y, height = 12, x = 60, fontName = 'normal') {
   return { str, height, width:str.length*6, transform:[height,0,0,height,x,y], hasEOL:true, fontName }
@@ -60,4 +70,14 @@ test('mapeia posições antigas, lacunas ocultas e várias imagens no mesmo índ
     const {position,image} = flow.source(offset)
     assert.equal(flow.locate(position,image),offset)
   }
+})
+
+test('PDF com versaletes sem Unicode na fonte Times New Roman', () => {
+  const fonts = new Map([['normal',{name:'AAAAAA+TimesNewRomanPSMT',widths:{3469:479.98047,3471:506.83594}}]])
+  const items = [item('vendo',700,15),item('\0',700,15,96),item('\0',700,15,103.2),item('e comendo',700,15,116)]
+  for (const part of items) part.hasEOL = false
+  items[1].width = 7.199706750012206
+  items[2].width = 7.60253878
+  assert.equal(readLines(items,viewport,null,fonts).text,'vendo TV e comendo')
+  assert.equal(readLines(items,viewport).text,'vendo \0\0 e comendo')
 })

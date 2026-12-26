@@ -3,6 +3,12 @@ const containers = new Set('section article main div p header footer aside block
 const typeOf = el => (el.getAttributeNS('http://www.idpf.org/2007/ops','type') || el.getAttribute('epub:type') || '').split(/\s+/)
 const key = (path,id='') => path+'\0'+id
 
+// Adobe Asmall a Zsmall: um ?ndice por letra.
+export function epubDisplayText(text) {
+  return text.replace(/[\uf761-\uf77a]/g, letter =>
+    String.fromCharCode(65 + letter.charCodeAt(0) - 0xf761))
+}
+
 function classify(el, inherited) {
   const name = el.localName
   const roles = typeOf(el)
