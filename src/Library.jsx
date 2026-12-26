@@ -1,5 +1,5 @@
 ﻿import { useEffect, useRef, useState } from 'react'
-import { changeExtraction, deleteBook, getBook, getBooks, getPreferences, getProgress, renameBook, saveBook, savePreview } from './storage'
+import { updatePdfText, changeExtraction, deleteBook, getBook, getBooks, getPreferences, getProgress, renameBook, saveBook, savePreview } from './storage'
 import { updateAvailable, applyUpdate } from './offline'
 import Transfer from './Transfer'
 import Account from './Account'
@@ -55,6 +55,7 @@ function Options({ book, open, manage, busy }) {
       <button onClick={() => choose('open')}>Abrir livro</button>
       {book.remoteOnly && <button onClick={() => choose('attach')}>Importar arquivo deste livro</button>}
       <button onClick={() => choose('rename')}>Renomear livro</button>
+      {!book.remoteOnly && book.format === 'pdf' && <button onClick={() => choose('refresh')}>Atualizar texto do PDF</button>}
       {!book.remoteOnly && book.format !== 'epub' && book.extractionVersion < 2 && <button onClick={() => choose('enhance')}>Aprimorar extração</button>}
       {!book.remoteOnly && book.format !== 'epub' && book.extractionVersion >= 2 && <button onClick={() => choose('restore')}>Restaurar texto simples</button>}
       {book.owner && !book.archived && <button className="danger" onClick={()=>choose('remove')}>Remover da conta</button>}
@@ -235,11 +236,20 @@ export default function Library({ onOpen }) {
 
   function manage(choice) {
     const { action, book } = choice
-    if (!['enhance','restore'].includes(action)) return setChoice(choice)
+    if (!['enhance','restore','refresh'].includes(action)) return setChoice(choice)
     run('Atualizando extração…', async () => {
       const current = await getBook(book.id)
       if (!current) throw new Error('Livro indisponível.')
       let extraction
+      if (action === 'refresh') {
+        const { extractBook } = await import('./pdf')
+        const { text } = await extractBook(current.file,setBusy,current,true)
+        const textHash = current.owner ? await identifyText({text}) : undefined
+        if (account() !== owner) return
+        await updatePdfText(current,text,textHash)
+        setBooks(await getBooks())
+        return
+      }
       if (action === 'enhance') {
         const { extractBook } = await import('./pdf')
         extraction = await extractBook(current.file,setBusy,current)

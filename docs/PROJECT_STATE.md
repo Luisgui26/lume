@@ -8,7 +8,7 @@ entre dispositivos em produção ainda precisam de confirmação.
 
 ## Funcionalidades e decisões
 
-- Novas importa??es de PDF recuperam T e V isolados com Unicode nulo pela largura em um subconjunto espec?fico de Times New Roman.
+- A biblioteca oferece Atualizar texto do PDF para recuperar T e V com Unicode nulo em Times New Roman usando o arquivo local. Aceita somente substitui??es de caracteres nulos que preservam os ?ndices.
 - O leitor de EPUB exibe versaletes Adobe (U+F761 a U+F77A) como A-Z sem alterar o texto salvo.
 - Biblioteca local com importação de PDF e EPUB, processamento editorial, leitura paginada, temas, ajustes, progresso e suporte offline.
 - Transferência de dados de leitura e login Google via Better Auth.

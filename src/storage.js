@@ -1,4 +1,4 @@
-import { account, edit, preferences, records, updatePreferences, valueOf, record } from './sync.js'
+﻿import { account, edit, preferences, records, updatePreferences, valueOf, record } from './sync.js'
 import { validate } from './readingSettings.js'
 
 function openDatabase() {
@@ -228,4 +228,29 @@ export async function changeExtraction(book, extraction) {
       }
     }
   })
+}
+
+export async function updatePdfText(book, text, textHash) {
+  if (book.text === text) return
+  await transaction('readwrite', (books,titles) => {
+    const source = books.get(book.id)
+    const entry = titles.get(book.id)
+    entry.onsuccess = () => {
+      const item = entry.result
+      if (!item || item.owner !== book.owner || (item.owner && item.owner !== account()) ||
+          source.result?.text !== book.text || source.result.format === 'epub') {
+        return books.transaction.abort()
+      }
+      books.put({...source.result,text,textHash})
+      titles.put({...item,textHash})
+    }
+  })
+  const sync = book.sync
+  if (sync && account() === sync.owner) {
+    const key = 'p:'+sync.hash
+    const progress = valueOf(key,sync.owner)
+    if (progress?.textHash === sync.textHash && progress.version === sync.version) {
+      edit(key,{...progress,textHash},sync.owner)
+    }
+  }
 }

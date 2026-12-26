@@ -87,7 +87,7 @@ export async function original(book, number, position) {
   }
 }
 
-export async function extractBook(file, report, previous) {
+export async function extractBook(file, report, previous, refresh = false) {
   const data = new Uint8Array(await file.arrayBuffer())
   if (!new TextDecoder().decode(data.subarray(0, 1024)).includes('%PDF-')) {
     throw new Error('Selecione um PDF válido.')
@@ -112,12 +112,19 @@ export async function extractBook(file, report, previous) {
       ])
       const result = readLines(content.items,viewport,tree,page.commonObjs,text ? text.length+1 : 0)
       if (result.text) text += (text ? '\n' : '') + result.text
-      const images = ops ? await illustrations(page,viewport,ops,result.lines).catch(() => []) : []
+      const images = ops && !refresh ? await illustrations(page,viewport,ops,result.lines).catch(() => []) : []
       pages.push({page:n,width:viewport.width,height:viewport.height,lines:result.lines,
         end:text.length,images,outline:outline.get(n)})
       page.cleanup()
     }
     if (!text) throw new Error('PDF sem texto extraível. A leitura adaptável ainda não aceita documentos digitalizados como imagem.')
+    if (refresh) {
+      if (previous.text.length !== text.length ||
+          previous.text.replace(/\0/g, (_, index) => text[index]) !== text) {
+        throw new Error('A nova extra??o alteraria as posi??es de leitura. A vers?o anterior foi mantida.')
+      }
+      return {text}
+    }
     if (previous && previous.text !== text) throw new Error('O texto mudou. A extração anterior foi mantida para preservar sua posição.')
     const blocks = structure(pages)
     let cursor = 0
