@@ -289,7 +289,13 @@ export default function Library({ onOpen }) {
   const add = () => { target.current = null; input.current.click() }
   return <main className="library">
     <header>
-      <h1>Lume</h1>
+      <h1>
+        <svg width="34" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="18" cy="17" r="8" fill="#f4b793" stroke="none"/>
+          <path d="M18 5V2M9 9 6 6M27 9l3-3M2 16l4 1M34 16l-4 1M3 21q9-1 15 5 6-6 15-5M2 26q8-1 16 6 7-7 16-6"/>
+        </svg>
+        Lume
+      </h1>
       <Account />
       <input hidden ref={input} type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" onChange={importFile} />
       <button className="add" disabled={!!busy} onClick={add} aria-label="Adicionar livro">
@@ -316,7 +322,7 @@ export default function Library({ onOpen }) {
       </div>
     </section>}
     {books.length ? <section className="collection">
-      <h2>Minha biblioteca</h2>
+      <h2>Minha biblioteca <span className="count">{books.length}</span></h2>
       <ul>{books.map(book => <li key={book.id}>
         <button className="volume" disabled={!!busy} onClick={() => open(book.id)} title={book.title}>
           <Cover book={book} />
@@ -332,8 +338,18 @@ export default function Library({ onOpen }) {
         </div>
       </li>)}</ul>
     </section> : !busy && <section className="empty">
-      <svg width="52" height="48" viewBox="0 0 52 48" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-        <path d="M26 13Q17 6 4 9V37Q17 34 26 41Q35 34 48 37V9Q35 6 26 13V41M32 15Q36 12 42 13M32 21Q36 18 42 19"/>
+      <svg width="240" height="158" viewBox="0 0 240 158" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <g stroke="none">
+          <ellipse cx="120" cy="137" rx="94" ry="6" fill="#e8e5da"/>
+          <circle cx="122" cy="72" r="45" fill="#f8c7a6"/>
+          <path fill="#c2d7c4" d="M58 113Q21 101 19 72Q45 75 58 113M51 90Q30 68 48 48Q64 62 51 90M184 112Q192 68 224 66Q218 99 184 112M183 88Q171 63 193 43Q204 68 183 88"/>
+        </g>
+        <path d="M32 85q10 14 32 27M48 62q0 19 9 36M210 80l-31 34M190 59l-9 41"/>
+        <path fill="#96b6a4" d="M54 80q33-4 66 17 36-23 68-17l23 49q-48-6-91 11-37-15-91-11Z"/>
+        <path fill="#fffdf5" d="M59 73q34-5 61 17 27-21 62-17l21 49q-48-5-83 13-35-18-83-13Z"/>
+        <path d="M120 91v43M66 85q20-1 41 11M62 95q24 0 44 11M57 105q27 0 40 7M134 96q17-11 40-11M134 106q20-11 44-11M135 116q10-7 25-9" strokeWidth="1.3"/>
+        <path fill="#e3977d" d="m160 121 9 23 5-7 9 4-10-21Z"/>
+        <path d="M121 14V5M94 21l-5-8M148 21l5-9M71 42l-8-5M171 42l8-6"/>
       </svg>
       <h2>Sua biblioteca começa aqui</h2>
       <p>Escolha um PDF ou EPUB do seu dispositivo para começar a ler.</p>
